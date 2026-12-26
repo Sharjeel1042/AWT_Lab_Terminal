@@ -1,6 +1,6 @@
-const mongoose = require('mongoose');
-const mongoosePaginate = require('mongoose-paginate-v2');
-const { body } = require('express-validator');
+import mongoose from 'mongoose';
+import mongoosePaginate from 'mongoose-paginate-v2';
+import { body } from 'express-validator';
 
 // MongoDB Schema with Concurrency Control - Product Model
 const productSchema = new mongoose.Schema({
@@ -266,6 +266,6 @@ const productValidation = {
   ]
 };
 
-const Product = mongoose.model('Product', productSchema);
+export const Product = mongoose.models.Product || mongoose.model('Product', productSchema);
 
-module.exports = { Product, productValidation }; 
+export { productValidation }; 

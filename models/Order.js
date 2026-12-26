@@ -1,5 +1,5 @@
-const mongoose = require('mongoose');
-const { body } = require('express-validator');
+import mongoose from 'mongoose';
+import { body } from 'express-validator';
 
 // Order Item Schema for embedded documents
 const orderItemSchema = new mongoose.Schema({
@@ -283,6 +283,6 @@ const orderValidation = {
   ]
 };
 
-const Order = mongoose.model('Order', orderSchema);
+export const Order = mongoose.models.Order || mongoose.model('Order', orderSchema);
 
-module.exports = { Order, orderValidation }; 
+export { orderValidation }; 

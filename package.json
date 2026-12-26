@@ -1,32 +1,38 @@
 {
-  "name": "mern-ecommerce",
-  "version": "1.0.0",
-  "description": "Simple MERN stack eCommerce application demonstrating MongoDB features",
-  "main": "server.js",
+  "name": "itwaar-bazaar",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Next.js eCommerce application demonstrating MongoDB features",
+  "type": "module",
   "scripts": {
-    "start": "node server.js",
-    "server": "nodemon server.js",
-    "client": "npm start --prefix client",
-    "dev": "concurrently \"npm run server\" \"npm run client\"",
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
     "seed": "node scripts/seed.js"
   },
-  "keywords": ["mern", "ecommerce", "mongodb", "react"],
+  "keywords": [
+    "nextjs",
+    "ecommerce",
+    "mongodb",
+    "react"
+  ],
   "author": "",
   "license": "MIT",
   "dependencies": {
-    "express": "^4.18.2",
-    "mongoose": "^7.6.3",
+    "axios": "^1.22.0",
     "bcryptjs": "^2.4.3",
-    "jsonwebtoken": "^9.0.2",
-    "cors": "^2.8.5",
-    "dotenv": "^16.3.1",
-    "express-rate-limit": "^7.1.5",
-    "helmet": "^7.1.0",
-    "express-validator": "^7.0.1",
-    "mongoose-paginate-v2": "^1.7.4"
+    "dotenv": "^18.0.10",
+    "express-validator": "^7.3.2",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^7.8.17",
+    "mongoose-paginate-v2": "^1.9.5",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "nodemon": "^3.0.1",
-    "concurrently": "^8.2.2"
+    "autoprefixer": "^10.7.1",
+    "postcss": "^8.5.35",
+    "tailwindcss": "^3.4.19"
   }
-} 
+}

@@ -1,12 +1,13 @@
-const mongoose = require('mongoose');
-const bcrypt = require('bcryptjs');
-require('dotenv').config();
+import 'dotenv/config';
+import mongoose from 'mongoose';
+import bcrypt from 'bcryptjs';
+import { pathToFileURL } from 'node:url';
 
 // Import models
-const { User } = require('../models/User');
-const { Product } = require('../models/Product');
-const { Order } = require('../models/Order');
-const MonthlyStats = require('../models/MonthlyStats');
+import { User } from '../models/User.js';
+import { Product } from '../models/Product.js';
+import { Order } from '../models/Order.js';
+import MonthlyStats from '../models/MonthlyStats.js';
 
 // Sample data
 const sampleProducts = [
@@ -228,10 +229,7 @@ const seedDatabase = async () => {
     console.log('🌱 Starting database seeding...');
     
     // Connect to MongoDB
-    await mongoose.connect(process.env.MONGODB_URI, {
-      useNewUrlParser: true,
-      useUnifiedTopology: true,
-    });
+    await mongoose.connect(process.env.MONGODB_URI);
     console.log('✅ Connected to MongoDB');
 
     // Clear existing data
@@ -267,6 +265,10 @@ const seedDatabase = async () => {
     // Create orders
     console.log('🛒 Creating orders...');
     const orderData = await createSampleOrders(createdUsers, createdProducts);
+    // insertMany skips the pre('save') hook, so assign order numbers here
+    orderData.forEach((order, i) => {
+      order.orderNumber = `ORD-${Date.now()}-${(i + 1).toString().padStart(4, '0')}`;
+    });
     const createdOrders = await Order.insertMany(orderData);
     console.log(`✅ Created ${createdOrders.length} orders`);
 
@@ -328,8 +330,8 @@ const seedDatabase = async () => {
 };
 
 // Run seeding if this file is executed directly
-if (require.main === module) {
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   seedDatabase();
 }
 
-module.exports = { seedDatabase }; 
+export { seedDatabase }; 

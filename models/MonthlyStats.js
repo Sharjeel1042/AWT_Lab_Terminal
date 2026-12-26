@@ -1,4 +1,6 @@
-const mongoose = require('mongoose');
+import mongoose from 'mongoose';
+import { Order } from './Order.js';
+import { User } from './User.js';
 
 // Materialized View for Monthly Statistics - MongoDB Materialized Views Feature
 // This collection stores pre-computed monthly statistics for better performance
@@ -83,9 +85,6 @@ monthlyStatsSchema.index({ computedAt: -1 });
 
 // Static method to refresh materialized view data
 monthlyStatsSchema.statics.refreshMonthlyStats = async function(year, month) {
-  const { Order } = require('./Order');
-  const { Product } = require('./Product');
-  const { User } = require('./User');
   
   const startDate = new Date(year, month - 1, 1);
   const endDate = new Date(year, month, 1);
@@ -279,6 +278,6 @@ monthlyStatsSchema.statics.getYearlyTrends = function(year = new Date().getFullY
     .select('month monthName totalRevenue totalOrders averageOrderValue newCustomers');
 };
 
-const MonthlyStats = mongoose.model('MonthlyStats', monthlyStatsSchema);
+const MonthlyStats = mongoose.models.MonthlyStats || mongoose.model('MonthlyStats', monthlyStatsSchema);
 
-module.exports = MonthlyStats; 
+export default MonthlyStats; 

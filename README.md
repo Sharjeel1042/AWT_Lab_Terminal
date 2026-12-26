@@ -1,43 +1,34 @@
-# MERN eCommerce - MongoDB Features Demo
+# Itwar Bazaar - Next.js eCommerce (MongoDB Features Demo)
 
-A comprehensive MERN stack eCommerce application showcasing advanced MongoDB features including aggregation pipelines, transactions, concurrency control, and more.
+A full-stack Next.js eCommerce application showcasing advanced MongoDB features including aggregation pipelines, transactions, concurrency control, and more.
 
 ## 🚀 Quick Start
 
 ### Prerequisites
-- Node.js (v14 or higher)
-- MongoDB Atlas account or local MongoDB instance
+- Node.js 20.9 or higher
+- MongoDB running as a **replica set** (needed for transactions): MongoDB Atlas, or a local instance
 - Git
 
-### 1. Clone & Setup
+### 1. Start MongoDB locally (optional, with Docker)
 ```bash
-git clone <your-repo-url>
-cd MERN_Ecommerce
+docker run -d --name itwaar-mongo -p 27017:27017 -v itwaar-mongo-data:/data/db mongo:7 --replSet rs0 --bind_ip_all
+docker exec itwaar-mongo mongosh --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"localhost:27017"}]})'
 ```
 
 ### 2. Environment Setup
-Create a `.env` file in the root directory:
+Create a `.env` file in the project root:
 ```env
-MONGODB_URI=mongodb+srv://your-username:your-password@cluster.mongodb.net/mern_ecommerce
+MONGODB_URI=mongodb://localhost:27017/mern_ecommerce?replicaSet=rs0&directConnection=true
 JWT_SECRET=your-secret-key
 JWT_EXPIRE=30d
-PORT=5000
 NODE_ENV=development
-ADMIN_EMAIL=admin@ecommerce.com
-ADMIN_PASSWORD=admin123
 RATE_LIMIT_WINDOW_MS=900000
 RATE_LIMIT_MAX_REQUESTS=100
 ```
 
 ### 3. Install Dependencies
 ```bash
-# Backend dependencies
 npm install
-
-# Frontend dependencies
-cd client
-npm install
-cd ..
 ```
 
 ### 4. Seed Database (Optional)
@@ -46,24 +37,19 @@ npm run seed
 ```
 
 ### 5. Run the Application
-
-#### Option 1: Run Both Frontend & Backend (Recommended)
 ```bash
 npm run dev
 ```
 
-#### Option 2: Run Separately
+For production:
 ```bash
-# Terminal 1 - Backend
-npm run server
-
-# Terminal 2 - Frontend
-npm run client
+npm run build
+npm start
 ```
 
 ### 6. Access the Application
-- **Frontend**: http://localhost:3000
-- **Backend API**: http://localhost:5000
+- **App**: http://localhost:3000
+- **API**: http://localhost:3000/api (same app, served by Next.js route handlers)
 - **Admin Dashboard**: http://localhost:3000/admin
 
 ## 🔐 Test Credentials
@@ -93,7 +79,7 @@ npm run client
 - ✅ **Transactions** - ACID compliance for orders
 - ✅ **Concurrency Control** - OCC & PCC for inventory
 - ✅ **Indexing** - Performance optimization
-- ✅ **Security** - Input validation, rate limiting
+- ✅ **Security** - Input validation, rate limiting, security headers
 - ✅ **Sharding Ready** - Horizontal scaling preparation
 
 ## 📊 MongoDB Features Demonstrated
@@ -112,44 +98,49 @@ npm run client
 ## 📁 Project Structure
 
 ```
-MERN_Ecommerce/
-├── client/                 # React frontend
-│   ├── src/
-│   │   ├── components/     # Reusable components
-│   │   ├── pages/         # Page components
-│   │   ├── context/       # React context
-│   │   └── App.js         # Main app component
-├── models/                # MongoDB models
-├── routes/                # Express routes
-├── middleware/            # Custom middleware
-├── scripts/               # Database seeding
-├── server.js              # Express server
-└── package.json           # Dependencies
+├── app/                    # Next.js App Router
+│   ├── api/               # API route handlers (auth, products, cart, orders, admin)
+│   ├── admin/             # Admin pages
+│   ├── products/ cart/ checkout/ orders/ login/ register/
+│   ├── layout.js          # Root layout (Navbar + providers)
+│   └── globals.css        # Tailwind + shared styles
+├── components/
+│   ├── views/             # Page UIs (client components)
+│   ├── Navbar.js
+│   └── ProtectedRoute.js
+├── context/               # Auth & Cart React contexts
+├── lib/
+│   ├── api.js             # route() wrapper: rate limit, DB, auth, validation, errors
+│   ├── auth.js            # JWT helpers
+│   ├── db.js              # Cached MongoDB connection, indexes, views
+│   └── cartStore.js       # In-memory cart storage
+├── models/                # Mongoose models
+├── scripts/seed.js        # Database seeding
+└── next.config.js         # Security headers
 ```
 
 ## 🔧 Available Scripts
 
 ```bash
-npm start          # Start production server
-npm run server     # Start development server with nodemon
-npm run client     # Start React development server
-npm run dev        # Start both frontend and backend
+npm run dev        # Start the development server
+npm run build      # Build for production
+npm start          # Start the production server
 npm run seed       # Seed database with sample data
 ```
 
 ## 🌟 Technologies Used
 
 ### Backend
-- **Node.js** - JavaScript runtime
-- **Express.js** - Web framework
+- **Next.js Route Handlers** - API layer
 - **MongoDB** - Database
 - **Mongoose** - ODM
 - **JWT** - Authentication
 - **bcrypt** - Password hashing
+- **express-validator** - Input validation
 
 ### Frontend
-- **React.js** - UI library
-- **React Router** - Navigation
+- **Next.js (App Router)** - Framework & routing
+- **React** - UI library
 - **Axios** - HTTP client
 - **Tailwind CSS** - Styling
 - **Context API** - State management
@@ -181,9 +172,7 @@ npm run seed       # Seed database with sample data
 
 ### Port Already in Use
 ```bash
-# Kill process on port 3000 or 5000
 npx kill-port 3000
-npx kill-port 5000
 ```
 
 ### Database Connection Issues
@@ -191,11 +180,10 @@ npx kill-port 5000
 2. Ensure IP whitelist includes your IP
 3. Verify database credentials
 
-### Frontend Build Issues
+### Build Issues
 ```bash
-# Clear cache and reinstall
-cd client
-rm -rf node_modules package-lock.json
+# Clear the Next.js cache and reinstall
+rm -rf .next node_modules
 npm install
 ```
 

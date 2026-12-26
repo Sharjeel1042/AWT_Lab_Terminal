@@ -1,6 +1,6 @@
-const mongoose = require('mongoose');
-const bcrypt = require('bcryptjs');
-const { body } = require('express-validator');
+import mongoose from 'mongoose';
+import bcrypt from 'bcryptjs';
+import { body } from 'express-validator';
 
 // MongoDB Schema with Validation - NoSQL Injection Prevention
 const userSchema = new mongoose.Schema({
@@ -132,6 +132,6 @@ const userValidation = {
   ]
 };
 
-const User = mongoose.model('User', userSchema);
+export const User = mongoose.models.User || mongoose.model('User', userSchema);
 
-module.exports = { User, userValidation }; 
+export { userValidation }; 
