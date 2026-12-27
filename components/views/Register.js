@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
@@ -15,8 +15,13 @@ const Register = () => {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   
-  const { register } = useAuth();
+  const { user, register } = useAuth();
   const router = useRouter();
+
+  // Leave this page once signed in
+  useEffect(() => {
+    if (user) router.replace('/');
+  }, [user, router]);
 
   const handleChange = (e) => {
     setFormData({
@@ -43,10 +48,11 @@ const Register = () => {
     setLoading(true);
 
     try {
-      await register(formData.name, formData.email, formData.password);
-      router.push('/');
-    } catch (err) {
-      setError(err.response?.data?.message || 'Registration failed');
+      const result = await register(formData.name, formData.email, formData.password);
+
+      if (!result.success) {
+        setError(result.error || 'Registration failed');
+      }
     } finally {
       setLoading(false);
     }

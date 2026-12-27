@@ -96,6 +96,7 @@ userSchema.statics.getSanitizedUser = function(userId) {
 const userValidation = {
   register: [
     body('name')
+      .isString()
       .trim()
       .isLength({ min: 2, max: 50 })
       .withMessage('Name must be between 2 and 50 characters')
@@ -103,6 +104,7 @@ const userValidation = {
       .withMessage('Name can contain letters, numbers, spaces, hyphens, dots, and underscores'),
     
     body('email')
+      .isString()
       .isEmail()
       .withMessage('Please provide a valid email')
       .normalizeEmail()
@@ -114,6 +116,7 @@ const userValidation = {
       }),
     
     body('password')
+      .isString()
       .isLength({ min: 6 })
       .withMessage('Password must be at least 6 characters')
       .matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/)
@@ -122,11 +125,13 @@ const userValidation = {
   
   login: [
     body('email')
+      .isString()
       .isEmail()
       .withMessage('Please provide a valid email')
       .normalizeEmail(),
     
     body('password')
+      .isString()
       .notEmpty()
       .withMessage('Password is required')
   ]

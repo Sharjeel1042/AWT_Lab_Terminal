@@ -86,8 +86,8 @@ monthlyStatsSchema.index({ computedAt: -1 });
 // Static method to refresh materialized view data
 monthlyStatsSchema.statics.refreshMonthlyStats = async function(year, month) {
   
-  const startDate = new Date(year, month - 1, 1);
-  const endDate = new Date(year, month, 1);
+  const startDate = new Date(Date.UTC(year, month - 1, 1));
+  const endDate = new Date(Date.UTC(year, month, 1));
   
   try {
     // Aggregate order data for the month
@@ -95,7 +95,8 @@ monthlyStatsSchema.statics.refreshMonthlyStats = async function(year, month) {
       {
         $match: {
           createdAt: { $gte: startDate, $lt: endDate },
-          status: { $ne: 'cancelled' }
+          status: { $ne: 'cancelled' },
+          paymentStatus: 'completed'
         }
       },
       {
@@ -103,6 +104,7 @@ monthlyStatsSchema.statics.refreshMonthlyStats = async function(year, month) {
           _id: null,
           totalRevenue: { $sum: '$totalAmount' },
           totalOrders: { $sum: 1 },
+          totalProductsSold: { $sum: { $sum: '$items.quantity' } },
           averageOrderValue: { $avg: '$totalAmount' }
         }
       }
@@ -128,7 +130,8 @@ monthlyStatsSchema.statics.refreshMonthlyStats = async function(year, month) {
       {
         $match: {
           createdAt: { $gte: startDate, $lt: endDate },
-          status: { $ne: 'cancelled' }
+          status: { $ne: 'cancelled' },
+          paymentStatus: 'completed'
         }
       },
       { $unwind: '$items' },
@@ -158,7 +161,8 @@ monthlyStatsSchema.statics.refreshMonthlyStats = async function(year, month) {
       {
         $match: {
           createdAt: { $gte: startDate, $lt: endDate },
-          status: { $ne: 'cancelled' }
+          status: { $ne: 'cancelled' },
+          paymentStatus: 'completed'
         }
       },
       { $unwind: '$items' },
@@ -175,7 +179,7 @@ monthlyStatsSchema.statics.refreshMonthlyStats = async function(year, month) {
         $group: {
           _id: '$product.category',
           revenue: { $sum: '$items.total' },
-          orderCount: { $sum: 1 },
+          orders: { $addToSet: '$_id' },
           productsSold: { $sum: '$items.quantity' }
         }
       },
@@ -183,7 +187,7 @@ monthlyStatsSchema.statics.refreshMonthlyStats = async function(year, month) {
         $project: {
           category: '$_id',
           revenue: 1,
-          orderCount: 1,
+          orderCount: { $size: '$orders' },
           productsSold: 1,
           _id: 0
         }
@@ -204,7 +208,7 @@ monthlyStatsSchema.statics.refreshMonthlyStats = async function(year, month) {
     ]);
 
     // Process the aggregated data
-    const orderData = orderStats[0] || { totalRevenue: 0, totalOrders: 0, averageOrderValue: 0 };
+    const orderData = orderStats[0] || { totalRevenue: 0, totalOrders: 0, averageOrderValue: 0, totalProductsSold: 0 };
     
     const ordersByStatus = {
       pending: 0,
@@ -231,7 +235,7 @@ monthlyStatsSchema.statics.refreshMonthlyStats = async function(year, month) {
       totalRevenue: Math.round(orderData.totalRevenue * 100) / 100,
       totalOrders: orderData.totalOrders,
       averageOrderValue: Math.round(orderData.averageOrderValue * 100) / 100,
-      totalProductsSold: topProducts.reduce((sum, p) => sum + p.quantitySold, 0),
+      totalProductsSold: orderData.totalProductsSold,
       topSellingProducts: topProducts,
       newCustomers: customerStats[0]?.newCustomers || 0,
       returningCustomers: 0, // Would require more complex logic to track

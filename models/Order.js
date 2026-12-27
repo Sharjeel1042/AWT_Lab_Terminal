@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { body } from 'express-validator';
+import { POSTAL_CODES } from '../lib/postalCodes.js';
 
 // Order Item Schema for embedded documents
 const orderItemSchema = new mongoose.Schema({
@@ -161,8 +162,8 @@ orderSchema.statics.getMonthlyRevenue = function(year = new Date().getFullYear()
     {
       $match: {
         createdAt: {
-          $gte: new Date(`${year}-01-01`),
-          $lt: new Date(`${year + 1}-01-01`)
+          $gte: new Date(Date.UTC(year, 0, 1)),
+          $lt: new Date(Date.UTC(year + 1, 0, 1))
         },
         status: { $ne: 'cancelled' },
         paymentStatus: 'completed'
@@ -267,9 +268,23 @@ const orderValidation = {
       .isLength({ min: 2, max: 50 })
       .withMessage('City must be between 2 and 50 characters'),
     
+    body('shippingAddress.state')
+      .trim()
+      .isLength({ min: 2, max: 50 })
+      .withMessage('State must be between 2 and 50 characters'),
+    
+    body('shippingAddress.country')
+      .default('USA')
+      .isIn(Object.keys(POSTAL_CODES))
+      .withMessage('We only ship to the USA, Canada and Mexico'),
+    
     body('shippingAddress.zipCode')
-      .matches(/^\d{5}(-\d{4})?$/)
-      .withMessage('Invalid ZIP code format'),
+      .trim()
+      .custom((value, { req }) => {
+        const rule = POSTAL_CODES[req.body.shippingAddress?.country] || POSTAL_CODES.USA;
+        return new RegExp(`^(?:${rule.pattern})$`).test(value);
+      })
+      .withMessage('Invalid ZIP / postal code for the selected country'),
     
     body('paymentMethod')
       .isIn(['credit_card', 'debit_card', 'paypal', 'cash_on_delivery'])

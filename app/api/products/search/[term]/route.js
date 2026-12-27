@@ -1,11 +1,10 @@
-import { route, json } from '@/lib/api';
+import { route, json, intParam } from '@/lib/api';
 import { Product } from '@/models/Product';
 
 // Search Products with Text Index - MongoDB Indexing Feature
 export const GET = route(async (req) => {
   let term = req.params.term;
   try { term = decodeURIComponent(term); } catch { /* already decoded */ }
-  const { limit = 20 } = req.query;
 
   // Sanitize search term
   const sanitizedTerm = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -15,7 +14,7 @@ export const GET = route(async (req) => {
     isActive: true
   })
     .select('name description price category stock imageUrl')
-    .limit(parseInt(limit))
+    .limit(intParam(req.query.limit, 20))
     .sort({ score: { $meta: 'textScore' } });
 
   return json({

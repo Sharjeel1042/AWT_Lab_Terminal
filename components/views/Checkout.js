@@ -5,9 +5,12 @@ import { useRouter } from 'next/navigation';
 import { useCart } from '@/context/CartContext';
 import { useAuth } from '@/context/AuthContext';
 import axios from '@/lib/axios';
+import Spinner from '@/components/Spinner';
+import { PLACEHOLDER_IMAGE, formatPrice, getErrorMessage } from '@/lib/format';
+import { POSTAL_CODES } from '@/lib/postalCodes';
 
 const Checkout = () => {
-  const { cart, cartTotal, clearCart } = useCart();
+  const { cart, cartTotal, clearCart, loadCart, loaded, error: cartError } = useCart();
   const { isAuthenticated } = useAuth();
   const router = useRouter();
   
@@ -23,6 +26,7 @@ const Checkout = () => {
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [orderPlaced, setOrderPlaced] = useState(false);
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
@@ -56,20 +60,6 @@ const Checkout = () => {
     }
 
     try {
-      // Get token from localStorage
-      const token = localStorage.getItem('token');
-      if (!token) {
-        throw new Error('Authentication token not found');
-      }
-
-      // Set up request config with auth header
-      const config = {
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        }
-      };
-
       const orderData = {
         shippingAddress: formData.shippingAddress,
         paymentMethod: formData.paymentMethod,
@@ -79,27 +69,42 @@ const Checkout = () => {
         }))
       };
 
-      console.log('Submitting order:', orderData); // Debug log
-      const response = await axios.post('/api/orders', orderData, config);
+      const response = await axios.post('/api/orders', orderData);
       
       if (response.data && response.data.order) {
         // Clear cart and redirect to order confirmation
+        setOrderPlaced(true);
         await clearCart();
         alert(`Order ${response.data.order.orderNumber} placed successfully!`);
-        router.push('/orders');
+        router.push(`/orders/${response.data.order.id}`);
       } else {
         throw new Error('Invalid response from server');
       }
       
     } catch (err) {
       console.error('Order placement error:', err);
-      setError(err.response?.data?.message || 'Failed to place order. Please try again.');
+      setError(getErrorMessage(err, 'Failed to place order. Please try again.'));
+      // Prices or stock may have changed
+      if (err.response?.status === 409) loadCart();
     } finally {
       setLoading(false);
     }
   };
 
-  if (!cart.items || cart.items.length === 0) {
+  if (!loaded && cartError) {
+    return (
+      <div className="text-center py-20">
+        <p className="text-red-600 mb-4">{cartError}</p>
+        <button onClick={loadCart} className="btn-primary">Try Again</button>
+      </div>
+    );
+  }
+
+  if (!loaded || orderPlaced) {
+    return <Spinner />;
+  }
+
+  if (cart.items.length === 0) {
     return (
       <div className="text-center py-20">
         <h2 className="text-2xl font-bold text-gray-800 mb-4">No items in cart</h2>
@@ -136,6 +141,8 @@ const Checkout = () => {
                     value={formData.shippingAddress.street}
                     onChange={handleInputChange}
                     className="form-input"
+                    minLength={5}
+                    maxLength={100}
                     required
                   />
                 </div>
@@ -149,6 +156,8 @@ const Checkout = () => {
                       value={formData.shippingAddress.city}
                       onChange={handleInputChange}
                       className="form-input"
+                      minLength={2}
+                      maxLength={50}
                       required
                     />
                   </div>
@@ -160,6 +169,8 @@ const Checkout = () => {
                       value={formData.shippingAddress.state}
                       onChange={handleInputChange}
                       className="form-input"
+                      minLength={2}
+                      maxLength={50}
                       required
                     />
                   </div>
@@ -167,14 +178,16 @@ const Checkout = () => {
                 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="form-label">ZIP Code</label>
+                    <label className="form-label">ZIP / Postal Code</label>
                     <input
                       type="text"
                       name="address.zipCode"
                       value={formData.shippingAddress.zipCode}
                       onChange={handleInputChange}
                       className="form-input"
-                      pattern="^\d{5}(-\d{4})?$"
+                      pattern={POSTAL_CODES[formData.shippingAddress.country].pattern}
+                      placeholder={POSTAL_CODES[formData.shippingAddress.country].example}
+                      title={`For example ${POSTAL_CODES[formData.shippingAddress.country].example}`}
                       required
                     />
                   </div>
@@ -235,7 +248,7 @@ const Checkout = () => {
               disabled={loading}
               className="btn-primary w-full"
             >
-              {loading ? 'Placing Order...' : `Place Order - $${cartTotal}`}
+              {loading ? 'Placing Order...' : `Place Order - ${formatPrice(cartTotal)}`}
             </button>
           </form>
         </div>
@@ -253,7 +266,7 @@ const Checkout = () => {
                   <div key={item.productId} className="flex justify-between items-center">
                     <div className="flex items-center space-x-3">
                       <img 
-                        src={item.imageUrl || 'https://placehold.co/50x50/EEE/31343C?text=No+Image'} 
+                        src={item.imageUrl || PLACEHOLDER_IMAGE} 
                         alt={item.productName}
                         className="w-12 h-12 object-cover rounded"
                       />
@@ -262,7 +275,7 @@ const Checkout = () => {
                         <p className="text-sm text-gray-500">Qty: {item.quantity}</p>
                       </div>
                     </div>
-                    <span className="font-medium">${item.total}</span>
+                    <span className="font-medium">{formatPrice(item.total)}</span>
                   </div>
                 ))}
                 
@@ -271,7 +284,7 @@ const Checkout = () => {
                 <div className="space-y-2">
                   <div className="flex justify-between">
                     <span>Subtotal</span>
-                    <span>${cartTotal}</span>
+                    <span>{formatPrice(cartTotal)}</span>
                   </div>
                   <div className="flex justify-between">
                     <span>Shipping</span>
@@ -287,7 +300,7 @@ const Checkout = () => {
                 
                 <div className="flex justify-between font-bold text-lg">
                   <span>Total</span>
-                  <span>${cartTotal}</span>
+                  <span>{formatPrice(cartTotal)}</span>
                 </div>
               </div>
             </div>

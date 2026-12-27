@@ -36,4 +36,4 @@ export const POST = route(async (req) => {
     }
     throw error;
   }
-}, { validate: userValidation.register, errorMessage: 'Registration failed' });
+}, { strictRateLimit: true, validate: userValidation.register, errorMessage: 'Registration failed' });

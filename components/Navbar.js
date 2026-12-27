@@ -55,7 +55,7 @@ const Navbar = () => {
                   </svg>
                 </button>
                 
-                <div className="absolute left-0 mt-2 w-48 bg-white rounded-md shadow-lg py-1 z-10 opacity-0 group-hover:opacity-100 transition-opacity">
+                <div className="absolute left-0 top-full w-48 bg-white rounded-md shadow-lg py-1 z-10 invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 transition-opacity">
                   <Link 
                     href="/admin" 
                     className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
@@ -93,6 +93,7 @@ const Navbar = () => {
                 {(!user.role || user.role === 'customer') && (
                   <Link 
                     href="/cart" 
+                    aria-label="Cart"
                     className="relative text-gray-700 hover:text-primary-600 transition-colors"
                   >
                     <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -118,7 +119,7 @@ const Navbar = () => {
                     </svg>
                   </button>
                   
-                  <div className="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg py-1 z-10 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <div className="absolute right-0 top-full w-48 bg-white rounded-md shadow-lg py-1 z-10 invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 transition-opacity">
                     {(!user.role || user.role === 'customer') && (
                       <Link 
                         href="/orders" 
@@ -158,6 +159,7 @@ const Navbar = () => {
           <div className="md:hidden">
             <button 
               onClick={toggleMobileMenu}
+              aria-label="Toggle menu"
               className="text-gray-700 hover:text-primary-600"
             >
               <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -196,6 +198,7 @@ const Navbar = () => {
                   {(!user.role || user.role === 'customer') && (
                     <Link 
                       href="/cart" 
+                    aria-label="Cart"
                       className="text-gray-700 hover:text-primary-600 transition-colors"
                       onClick={() => setIsMobileMenuOpen(false)}
                     >

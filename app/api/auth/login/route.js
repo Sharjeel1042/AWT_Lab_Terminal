@@ -25,4 +25,4 @@ export const POST = route(async (req) => {
   const token = generateToken(user._id);
 
   return json({ message: 'Login successful', token, user: publicUser(user) });
-}, { validate: userValidation.login, errorMessage: 'Login failed' });
+}, { strictRateLimit: true, validate: userValidation.login, errorMessage: 'Login failed' });

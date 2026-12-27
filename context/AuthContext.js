@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useReducer, useEffect } from 'react';
 import axios from '@/lib/axios';
+import { getErrorMessage } from '@/lib/format';
 
 // Configure axios defaults
 axios.defaults.headers.post['Content-Type'] = 'application/json';
@@ -24,6 +25,7 @@ const AuthActionTypes = {
   REGISTER_SUCCESS: 'REGISTER_SUCCESS',
   REGISTER_FAILURE: 'REGISTER_FAILURE',
   LOAD_USER: 'LOAD_USER',
+  LOAD_USER_FAILURE: 'LOAD_USER_FAILURE',
   CLEAR_ERROR: 'CLEAR_ERROR'
 };
 
@@ -75,6 +77,14 @@ const authReducer = (state, action) => {
         ...state,
         user: action.payload.user,
         token: action.payload.token,
+        loading: false
+      };
+    
+    case AuthActionTypes.LOAD_USER_FAILURE:
+      return {
+        ...state,
+        user: null,
+        token: null,
         loading: false
       };
     
@@ -134,8 +144,13 @@ export const AuthProvider = ({ children }) => {
       } catch (error) {
         console.error('Error loading user:', error);
         delete axios.defaults.headers.common['Authorization'];
-        localStorage.removeItem('token');
-        dispatch({ type: AuthActionTypes.LOGOUT });
+        // Only forget the token when the server rejected it. After a network or
+        // server error the user is still signed in once they reload.
+        dispatch({
+          type: error.response?.status === 401
+            ? AuthActionTypes.LOGOUT
+            : AuthActionTypes.LOAD_USER_FAILURE
+        });
       }
     };
 
@@ -168,7 +183,7 @@ export const AuthProvider = ({ children }) => {
     } catch (error) {
       delete axios.defaults.headers.common['Authorization'];
       localStorage.removeItem('token');
-      const errorMessage = error.response?.data?.message || 'Login failed';
+      const errorMessage = getErrorMessage(error, 'Login failed');
       dispatch({
         type: AuthActionTypes.LOGIN_FAILURE,
         payload: errorMessage
@@ -201,7 +216,7 @@ export const AuthProvider = ({ children }) => {
       
       return { success: true };
     } catch (error) {
-      const errorMessage = error.response?.data?.message || 'Registration failed';
+      const errorMessage = getErrorMessage(error, 'Registration failed');
       dispatch({
         type: AuthActionTypes.REGISTER_FAILURE,
         payload: errorMessage

@@ -10,7 +10,7 @@ export const GET = route(async (req) => {
       $match: {
         role: 'customer',
         createdAt: {
-          $gte: new Date(new Date().getFullYear(), 0, 1) // Current year
+          $gte: new Date(Date.UTC(new Date().getUTCFullYear(), 0, 1)) // Current year
         }
       }
     },

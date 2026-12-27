@@ -1,21 +1,27 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import axios from '@/lib/axios';
 import { useCart } from '@/context/CartContext';
 import { useAuth } from '@/context/AuthContext';
+import Pagination from '@/components/Pagination';
+import Spinner from '@/components/Spinner';
+import useDebouncedValue from '@/lib/useDebouncedValue';
+import { PLACEHOLDER_IMAGE, formatPrice, getErrorMessage } from '@/lib/format';
 
 const Products = () => {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [searchTerm, setSearchTerm] = useState('');
+  const [error, setError] = useState('');
   const [filters, setFilters] = useState({
     search: '',
     category: '',
     minPrice: '',
     maxPrice: '',
-    sort: '-createdAt'
+    sort: '-createdAt',
+    page: 1
   });
   const [pagination, setPagination] = useState({
     currentPage: 1,
@@ -23,99 +29,56 @@ const Products = () => {
     totalProducts: 0
   });
 
-  const { addToCart } = useCart();
+  const router = useRouter();
+  const { addToCart, loading: cartLoading } = useCart();
   const { user } = useAuth();
 
   const categories = ['Electronics', 'Clothing', 'Books', 'Home', 'Sports', 'Other'];
 
-  // Debounced search function
-  const debouncedSearch = useCallback(
-    (() => {
-      let timeoutId;
-      return (value) => {
-        clearTimeout(timeoutId);
-        timeoutId = setTimeout(() => {
-          setFilters(prev => ({ ...prev, search: value }));
-          setPagination(prev => ({ ...prev, currentPage: 1 }));
-        }, 500); // 500ms delay
-      };
-    })(),
-    []
-  );
-
-  // Handle search input change
-  const handleSearchChange = (e) => {
-    const value = e.target.value;
-    setSearchTerm(value);
-    debouncedSearch(value);
-  };
+  // Wait for typing to stop before asking the server
+  const query = useDebouncedValue(filters);
 
   useEffect(() => {
+    let ignore = false; // set when a newer request replaces this one
+
+    const fetchProducts = async () => {
+      try {
+        setLoading(true);
+        setError('');
+        const response = await axios.get('/api/products', { params: { ...query, limit: 12 } });
+        if (ignore) return;
+        setProducts(response.data.products);
+        setPagination(response.data.pagination);
+      } catch (err) {
+        if (!ignore) setError(getErrorMessage(err, 'Failed to load products. Please try again.'));
+      } finally {
+        if (!ignore) setLoading(false);
+      }
+    };
+
     fetchProducts();
-  }, [
-    filters.search,
-    filters.category,
-    filters.minPrice,
-    filters.maxPrice,
-    filters.sort,
-    pagination.currentPage
-  ]);
-
-  const fetchProducts = async () => {
-    try {
-      setLoading(true);
-      const queryParams = new URLSearchParams({
-        page: pagination.currentPage,
-        limit: 12,
-        ...filters
-      }).toString();
-
-      const response = await axios.get(`/api/products?${queryParams}`);
-      setProducts(response.data.products);
-      setPagination({
-        currentPage: response.data.pagination.currentPage,
-        totalPages: response.data.pagination.totalPages,
-        totalProducts: response.data.pagination.totalProducts
-      });
-    } catch (error) {
-      console.error('Error fetching products:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
+    return () => { ignore = true; };
+  }, [query]);
 
   const handleFilterChange = (key, value) => {
-    if (key === 'search') return; // Ignore direct search filter changes
-    setFilters({ ...filters, [key]: value });
-    setPagination({ ...pagination, currentPage: 1 });
+    setFilters({ ...filters, [key]: value, page: 1 });
   };
 
   const handleAddToCart = async (product) => {
     if (!user) {
       alert('Please login to add items to cart');
+      router.push('/login');
       return;
     }
     
-    try {
-      await addToCart(product._id, 1);
-      alert('Product added to cart!');
-    } catch (error) {
-      alert('Failed to add product to cart');
-    }
+    const result = await addToCart(product._id, 1);
+    alert(result.success ? 'Product added to cart!' : result.error);
   };
 
   const handlePageChange = (page) => {
-    setPagination({ ...pagination, currentPage: page });
+    setFilters({ ...filters, page });
     window.scrollTo(0, 0);
   };
-
-  if (loading) {
-    return (
-      <div className="flex justify-center items-center min-h-screen">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
-      </div>
-    );
-  }
 
   return (
     <div className="space-y-6">
@@ -133,8 +96,8 @@ const Products = () => {
             <label className="form-label">Search</label>
             <input
               type="text"
-              value={searchTerm}
-              onChange={handleSearchChange}
+              value={filters.search}
+              onChange={(e) => handleFilterChange('search', e.target.value)}
               placeholder="Search products..."
               className="form-input"
             />
@@ -160,6 +123,7 @@ const Products = () => {
             <label className="form-label">Min Price</label>
             <input
               type="number"
+              min="0"
               value={filters.minPrice}
               onChange={(e) => handleFilterChange('minPrice', e.target.value)}
               placeholder="$0"
@@ -172,6 +136,7 @@ const Products = () => {
             <label className="form-label">Max Price</label>
             <input
               type="number"
+              min="0"
               value={filters.maxPrice}
               onChange={(e) => handleFilterChange('maxPrice', e.target.value)}
               placeholder="$1000"
@@ -204,17 +169,21 @@ const Products = () => {
           Showing {products.length} of {pagination.totalProducts} products
         </p>
         <p className="text-gray-600">
-          Page {pagination.currentPage} of {pagination.totalPages}
+          Page {pagination.currentPage} of {Math.max(1, pagination.totalPages)}
         </p>
       </div>
 
       {/* Products Grid */}
-      {products.length > 0 ? (
+      {loading ? (
+        <Spinner />
+      ) : error ? (
+        <div className="alert alert-error text-center">{error}</div>
+      ) : products.length > 0 ? (
         <div className="grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
           {products.map((product) => (
             <div key={product._id} className="card hover:shadow-lg transition-shadow">
               <img 
-                src={product.imageUrl || 'https://via.placeholder.com/300x300?text=No+Image'} 
+                src={product.imageUrl || PLACEHOLDER_IMAGE} 
                 alt={product.name}
                 className="w-full h-48 object-cover rounded-t-lg"
               />
@@ -224,7 +193,7 @@ const Products = () => {
                 
                 <div className="flex justify-between items-center mb-3">
                   <span className="text-xl font-bold text-primary-600">
-                    ${product.price}
+                    {formatPrice(product.price)}
                   </span>
                   <span className="bg-gray-100 text-gray-600 px-2 py-1 rounded text-sm">
                     {product.category}
@@ -250,9 +219,10 @@ const Products = () => {
                     View Details
                   </Link>
                   
-                  {user && product.stock > 0 && (
+                  {user?.role !== 'admin' && product.stock > 0 && (
                     <button
                       onClick={() => handleAddToCart(product)}
+                      disabled={cartLoading}
                       className="btn-primary w-full"
                     >
                       Add to Cart
@@ -276,55 +246,7 @@ const Products = () => {
         </div>
       )}
 
-      {/* Pagination */}
-      {pagination.totalPages > 1 && (
-        <div className="flex justify-center space-x-2">
-          <button
-            onClick={() => handlePageChange(pagination.currentPage - 1)}
-            disabled={pagination.currentPage === 1}
-            className="px-3 py-2 bg-gray-200 text-gray-700 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-300"
-          >
-            Previous
-          </button>
-
-          {[...Array(pagination.totalPages)].map((_, index) => {
-            const page = index + 1;
-            if (
-              page === 1 || 
-              page === pagination.totalPages || 
-              (page >= pagination.currentPage - 2 && page <= pagination.currentPage + 2)
-            ) {
-              return (
-                <button
-                  key={page}
-                  onClick={() => handlePageChange(page)}
-                  className={`px-3 py-2 rounded-lg ${
-                    page === pagination.currentPage
-                      ? 'bg-primary-600 text-white'
-                      : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-                  }`}
-                >
-                  {page}
-                </button>
-              );
-            } else if (
-              page === pagination.currentPage - 3 || 
-              page === pagination.currentPage + 3
-            ) {
-              return <span key={page} className="px-2">...</span>;
-            }
-            return null;
-          })}
-
-          <button
-            onClick={() => handlePageChange(pagination.currentPage + 1)}
-            disabled={pagination.currentPage === pagination.totalPages}
-            className="px-3 py-2 bg-gray-200 text-gray-700 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-300"
-          >
-            Next
-          </button>
-        </div>
-      )}
+      <Pagination currentPage={pagination.currentPage} totalPages={pagination.totalPages} onChange={handlePageChange} />
     </div>
   );
 };

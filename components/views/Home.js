@@ -3,8 +3,12 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import axios from '@/lib/axios';
+import Spinner from '@/components/Spinner';
+import { useAuth } from '@/context/AuthContext';
+import { PLACEHOLDER_IMAGE, formatPrice } from '@/lib/format';
 
 const Home = () => {
+  const { user, loading: authLoading } = useAuth();
   const [featuredProducts, setFeaturedProducts] = useState([]);
   const [bestSelling, setBestSelling] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -36,11 +40,7 @@ const Home = () => {
   }, []);
 
   if (loading) {
-    return (
-      <div className="flex justify-center items-center min-h-screen">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
-      </div>
-    );
+    return <Spinner />;
   }
 
   if (error) {
@@ -73,12 +73,12 @@ const Home = () => {
             >
               Shop Now
             </Link>
-            <Link 
+            {!authLoading && !user && <Link 
               href="/register"
               className="bg-white text-primary-600 hover:bg-gray-100 font-medium py-3 px-8 rounded-lg transition-colors duration-200 inline-block"
             >
               Get Started
-            </Link>
+            </Link>}
           </div>
         </div>
       </section>
@@ -100,7 +100,7 @@ const Home = () => {
             {bestSelling.map((product) => (
               <div key={product._id} className="card hover:shadow-lg transition-shadow">
                 <img 
-                  src={product.imageUrl || 'https://via.placeholder.com/300x300?text=No+Image'} 
+                  src={product.imageUrl || PLACEHOLDER_IMAGE} 
                   alt={product.name}
                   className="w-full h-48 object-cover rounded-t-lg"
                 />
@@ -109,7 +109,7 @@ const Home = () => {
                   <p className="text-gray-600 text-sm mb-3 line-clamp-2">{product.category}</p>
                   <div className="flex justify-between items-center mb-5">
                     <span className="text-xl font-bold text-primary-600">
-                      ${product.price}
+                      {formatPrice(product.price)}
                     </span>
                     <span className="text-sm text-gray-500">
                       {product.totalSold} sold
@@ -145,7 +145,7 @@ const Home = () => {
             {featuredProducts.map((product) => (
               <div key={product._id} className="card hover:shadow-lg transition-shadow">
                 <img 
-                  src={product.imageUrl || 'https://via.placeholder.com/300x300?text=No+Image'} 
+                  src={product.imageUrl || PLACEHOLDER_IMAGE} 
                   alt={product.name}
                   className="w-full h-48 object-cover rounded-t-lg"
                 />
@@ -154,7 +154,7 @@ const Home = () => {
                   <p className="text-gray-600 text-sm mb-3 line-clamp-2">{product.description}</p>
                   <div className="flex justify-between items-center mb-4">
                     <span className="text-xl font-bold text-primary-600">
-                      ${product.price}
+                      {formatPrice(product.price)}
                     </span>
                     <span className="bg-gray-100 text-gray-600 px-2 py-1 rounded text-sm">
                       {product.category}
@@ -179,9 +179,11 @@ const Home = () => {
           <Link href="/products" className="btn-primary">
             Browse Products
           </Link>
-          <Link href="/admin" className="btn-secondary">
-            Admin Dashboard
-          </Link>
+          {user?.role === 'admin' && (
+            <Link href="/admin" className="btn-secondary">
+              Admin Dashboard
+            </Link>
+          )}
         </div>
         <div className="mt-8 text-sm text-gray-500">
           <p>Test Credentials:</p>

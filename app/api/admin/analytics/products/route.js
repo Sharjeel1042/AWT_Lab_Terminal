@@ -10,7 +10,7 @@ export const GET = route(async (req) => {
       $match: {
         status: { $ne: 'cancelled' },
         createdAt: {
-          $gte: new Date(new Date().getFullYear(), 0, 1) // Current year
+          $gte: new Date(Date.UTC(new Date().getUTCFullYear(), 0, 1)) // Current year
         }
       }
     },
@@ -29,7 +29,7 @@ export const GET = route(async (req) => {
         _id: '$product.category',
         revenue: { $sum: '$items.total' },
         quantitySold: { $sum: '$items.quantity' },
-        orderCount: { $sum: 1 },
+        orders: { $addToSet: '$_id' },
         uniqueProducts: { $addToSet: '$items.productId' }
       }
     },
@@ -38,7 +38,7 @@ export const GET = route(async (req) => {
         category: '$_id',
         revenue: { $round: ['$revenue', 2] },
         quantitySold: 1,
-        orderCount: 1,
+        orderCount: { $size: '$orders' },
         uniqueProductCount: { $size: '$uniqueProducts' },
         _id: 0
       }

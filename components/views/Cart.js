@@ -4,17 +4,26 @@ import React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCart } from '@/context/CartContext';
+import Spinner from '@/components/Spinner';
+import { PLACEHOLDER_IMAGE, formatPrice } from '@/lib/format';
+
+const MAX_PER_ITEM = 50;
 
 const Cart = () => {
-  const { cart = { items: [] }, updateQuantity, removeFromCart, cartTotal, loading } = useCart();
+  const { cart, updateQuantity, removeFromCart, loadCart, cartTotal, loading, loaded, error } = useCart();
   const router = useRouter();
 
-  if (loading) {
+  if (!loaded && error) {
     return (
-      <div className="flex justify-center items-center min-h-screen">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
+      <div className="text-center py-20">
+        <p className="text-red-600 mb-4">{error}</p>
+        <button onClick={loadCart} className="btn-primary">Try Again</button>
       </div>
     );
+  }
+
+  if (!loaded) {
+    return <Spinner />;
   }
 
   if (!cart?.items || cart.items.length === 0) {
@@ -37,6 +46,8 @@ const Cart = () => {
   return (
     <div className="max-w-4xl mx-auto">
       <h1 className="text-3xl font-bold text-gray-800 mb-8">Shopping Cart</h1>
+
+      {error && <div className="alert alert-error mb-6">{error}</div>}
       
       <div className="grid lg:grid-cols-3 gap-8">
         {/* Cart Items */}
@@ -48,7 +59,7 @@ const Cart = () => {
                   <div className="flex items-center space-x-4">
                     {/* Product Image */}
                     <img 
-                      src={item.imageUrl || 'https://placehold.co/100x100/EEE/31343C?text=No+Image'} 
+                      src={item.imageUrl || PLACEHOLDER_IMAGE} 
                       alt={item.productName}
                       className="w-20 h-20 object-cover rounded-lg"
                     />
@@ -56,28 +67,26 @@ const Cart = () => {
                     {/* Product Details */}
                     <div className="flex-1">
                       <h3 className="font-semibold text-lg">{item.productName}</h3>
-                      <p className="text-gray-600">${item.price} each</p>
-                      {item.availableStock !== undefined && (
-                        <p className="text-sm text-gray-500">
-                          {item.inStock ? `${item.availableStock} in stock` : 'Out of stock'}
-                        </p>
-                      )}
+                      <p className="text-gray-600">{formatPrice(item.price)} each</p>
+                      <p className="text-sm text-gray-500">
+                        {item.availableStock > 0 ? `${item.availableStock} in stock` : 'Out of stock'}
+                      </p>
                     </div>
                     
                     {/* Quantity Controls */}
                     <div className="flex items-center space-x-2">
                       <button
                         onClick={() => updateQuantity(item.productId, item.quantity - 1)}
-                        className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center hover:bg-gray-300"
-                        disabled={item.quantity <= 1}
+                        className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed"
+                        disabled={loading || item.quantity <= 1}
                       >
                         -
                       </button>
                       <span className="w-12 text-center">{item.quantity}</span>
                       <button
                         onClick={() => updateQuantity(item.productId, item.quantity + 1)}
-                        className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center hover:bg-gray-300"
-                        disabled={item.availableStock && item.quantity >= item.availableStock}
+                        className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed"
+                        disabled={loading || item.quantity >= Math.min(item.availableStock, MAX_PER_ITEM)}
                       >
                         +
                       </button>
@@ -85,9 +94,10 @@ const Cart = () => {
                     
                     {/* Item Total */}
                     <div className="text-right">
-                      <p className="font-semibold text-lg">${item.total}</p>
+                      <p className="font-semibold text-lg">{formatPrice(item.total)}</p>
                       <button
                         onClick={() => removeFromCart(item.productId)}
+                        disabled={loading}
                         className="text-red-500 hover:text-red-700 text-sm"
                       >
                         Remove
@@ -96,10 +106,12 @@ const Cart = () => {
                   </div>
                   
                   {/* Out of stock warning */}
-                  {item.availableStock !== undefined && !item.inStock && (
+                  {!item.inStock && (
                     <div className="mt-3 p-3 bg-red-50 border border-red-200 rounded-lg">
                       <p className="text-red-700 text-sm">
-                        This item is currently out of stock and will be removed at checkout.
+                        {item.availableStock > 0
+                          ? `Only ${item.availableStock} left. Lower the quantity to continue.`
+                          : 'This item is out of stock. Remove it to continue.'}
                       </p>
                     </div>
                   )}
@@ -118,7 +130,7 @@ const Cart = () => {
             <div className="card-body space-y-4">
               <div className="flex justify-between">
                 <span>Items ({cart.itemCount})</span>
-                <span>${cartTotal}</span>
+                <span>{formatPrice(cartTotal)}</span>
               </div>
               
               <div className="flex justify-between">
@@ -130,14 +142,14 @@ const Cart = () => {
               
               <div className="flex justify-between font-bold text-lg">
                 <span>Total</span>
-                <span>${cartTotal}</span>
+                <span>{formatPrice(cartTotal)}</span>
               </div>
               
               <div className="space-y-3">
                 <button
                   onClick={() => router.push('/checkout')}
                   className="btn-primary w-full"
-                  disabled={cart.items.some(item => !item.inStock)}
+                  disabled={loading || cart.items.some(item => !item.inStock)}
                 >
                   Proceed to Checkout
                 </button>
@@ -152,7 +164,7 @@ const Cart = () => {
               
               {cart.items.some(item => !item.inStock) && (
                 <div className="text-sm text-red-600">
-                  Remove out-of-stock items to proceed
+                  Some items are not available in the quantity you chose
                 </div>
               )}
             </div>

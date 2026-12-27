@@ -1,19 +1,19 @@
-import { route, json } from '@/lib/api';
+import { route, json, intParam, round2 } from '@/lib/api';
 import { Order } from '@/models/Order';
 import MonthlyStats from '@/models/MonthlyStats';
 
 // Get Sales Analytics - Materialized Views Feature
 export const GET = route(async (req) => {
-  const { year = new Date().getFullYear() } = req.query;
+  const year = intParam(req.query.year, new Date().getFullYear(), 1970, 9998);
 
   // Get data from materialized view
-  const yearlyTrends = await MonthlyStats.getYearlyTrends(parseInt(year));
+  const yearlyTrends = await MonthlyStats.getYearlyTrends(year);
 
   // Get real-time data for comparison
-  const realTimeData = await Order.getMonthlyRevenue(parseInt(year));
+  const realTimeData = await Order.getMonthlyRevenue(year);
 
   // Calculate year-over-year growth if previous year data exists
-  const previousYearTrends = await MonthlyStats.getYearlyTrends(parseInt(year) - 1);
+  const previousYearTrends = await MonthlyStats.getYearlyTrends(year - 1);
   
   let yearOverYearGrowth = null;
   if (previousYearTrends.length > 0 && yearlyTrends.length > 0) {
@@ -27,11 +27,11 @@ export const GET = route(async (req) => {
 
   return json({
     message: 'Sales analytics retrieved successfully',
-    year: parseInt(year),
+    year: year,
     materializedViewData: yearlyTrends,
     realTimeData,
     insights: {
-      totalAnnualRevenue: yearlyTrends.reduce((sum, month) => sum + month.totalRevenue, 0),
+      totalAnnualRevenue: round2(yearlyTrends.reduce((sum, month) => sum + month.totalRevenue, 0)),
       totalAnnualOrders: yearlyTrends.reduce((sum, month) => sum + month.totalOrders, 0),
       yearOverYearGrowth: yearOverYearGrowth ? `${yearOverYearGrowth}%` : 'N/A'
     }

@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 // Import models
 import { User } from '../models/User.js';
 import { Product } from '../models/Product.js';
+import { Cart } from '../models/Cart.js';
 import { Order } from '../models/Order.js';
 import MonthlyStats from '../models/MonthlyStats.js';
 
@@ -185,7 +186,7 @@ const createSampleOrders = async (users, products) => {
     for (let j = 0; j < itemCount; j++) {
       const product = products[Math.floor(Math.random() * products.length)];
       const quantity = Math.floor(Math.random() * 3) + 1;
-      const itemTotal = product.price * quantity;
+      const itemTotal = Math.round(product.price * quantity * 100) / 100;
       
       orderItems.push({
         productId: product._id,
@@ -238,6 +239,7 @@ const seedDatabase = async () => {
       User.deleteMany({}),
       Product.deleteMany({}),
       Order.deleteMany({}),
+      Cart.deleteMany({}),
       MonthlyStats.deleteMany({})
     ]);
     console.log('✅ Existing data cleared');

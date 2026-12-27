@@ -7,8 +7,8 @@ import { Order } from '@/models/Order';
 export const GET = route(async (req) => {
   // Get current month and year
   const now = new Date();
-  const currentYear = now.getFullYear();
-  const currentMonth = now.getMonth() + 1;
+  const currentYear = now.getUTCFullYear();
+  const currentMonth = now.getUTCMonth();
 
   // Use Promise.all for concurrent execution
   const [
@@ -35,8 +35,8 @@ export const GET = route(async (req) => {
       {
         $match: {
           createdAt: {
-            $gte: new Date(currentYear, currentMonth - 1, 1),
-            $lt: new Date(currentYear, currentMonth, 1)
+            $gte: new Date(Date.UTC(currentYear, currentMonth, 1)),
+            $lt: new Date(Date.UTC(currentYear, currentMonth + 1, 1))
           },
           status: { $ne: 'cancelled' },
           paymentStatus: 'completed'
@@ -68,7 +68,7 @@ export const GET = route(async (req) => {
     // Low Stock Products
     Product.find({ 
       isActive: true, 
-      stock: { $lte: 10, $gt: 0 } 
+      stock: { $lte: 10 } 
     })
       .sort({ stock: 1 })
       .limit(10)

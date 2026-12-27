@@ -23,7 +23,8 @@ JWT_SECRET=your-secret-key
 JWT_EXPIRE=30d
 NODE_ENV=development
 RATE_LIMIT_WINDOW_MS=900000
-RATE_LIMIT_MAX_REQUESTS=100
+RATE_LIMIT_MAX_REQUESTS=1000
+AUTH_RATE_LIMIT_MAX_REQUESTS=50
 ```
 
 ### 3. Install Dependencies
@@ -113,7 +114,7 @@ npm start
 │   ├── api.js             # route() wrapper: rate limit, DB, auth, validation, errors
 │   ├── auth.js            # JWT helpers
 │   ├── db.js              # Cached MongoDB connection, indexes, views
-│   └── cartStore.js       # In-memory cart storage
+│   └── cartStore.js       # Cart storage (MongoDB)
 ├── models/                # Mongoose models
 ├── scripts/seed.js        # Database seeding
 └── next.config.js         # Security headers
@@ -151,6 +152,7 @@ npm run seed       # Seed database with sample data
 - `POST /api/auth/register` - User registration
 - `POST /api/auth/login` - User login
 - `GET /api/auth/me` - Get current user
+- `POST /api/auth/register-admin` - Create another admin (admin)
 
 ### Products
 - `GET /api/products` - Get products with filters
@@ -162,6 +164,8 @@ npm run seed       # Seed database with sample data
 - `POST /api/orders` - Create order
 - `GET /api/orders/my-orders` - Get user orders
 - `GET /api/orders/:id` - Get single order
+- `PATCH /api/orders/:id/cancel` - Cancel a pending order
+- `PATCH /api/orders/:id/status` - Update order status (admin)
 
 ### Admin
 - `GET /api/admin/dashboard` - Dashboard data

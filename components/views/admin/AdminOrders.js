@@ -1,11 +1,17 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import axios from '@/lib/axios';
+import Pagination from '@/components/Pagination';
+import Spinner from '@/components/Spinner';
+import useDebouncedValue from '@/lib/useDebouncedValue';
+import { formatDate, formatLabel, formatPrice, getErrorMessage, getStatusColor } from '@/lib/format';
 
 const AdminOrders = () => {
   const [orders, setOrders] = useState([]);
+  const [statusStats, setStatusStats] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [filters, setFilters] = useState({
     status: '',
     search: '',
@@ -21,32 +27,42 @@ const AdminOrders = () => {
 
   const statusOptions = ['pending', 'processing', 'shipped', 'delivered', 'cancelled'];
 
-  useEffect(() => {
-    fetchOrders();
-  }, [filters]);
+  // Wait for typing to stop before asking the server
+  const query = useDebouncedValue(filters);
 
-  const fetchOrders = async () => {
+  const fetchOrders = useCallback(async (isStale = () => false) => {
     try {
-      setLoading(true);
-      const queryParams = new URLSearchParams({
-        page: filters.page,
-        limit: 20,
-        ...(filters.status && { status: filters.status }),
-        ...(filters.search && { search: filters.search }),
-        ...(filters.startDate && { startDate: filters.startDate }),
-        ...(filters.endDate && { endDate: filters.endDate })
-      });
-
-      const response = await axios.get(`/api/orders?${queryParams}`);
-      setOrders(response.data.orders);
-      setPagination(response.data.pagination);
-    } catch (error) {
-      console.error('Error fetching orders:', error);
-      alert('Failed to fetch orders');
+      const { startDate, endDate, ...rest } = query;
+      const [ordersResponse, statsResponse] = await Promise.all([
+        axios.get('/api/orders', {
+          params: {
+            ...rest,
+            limit: 20,
+            // The chosen days in the admin's own time zone
+            ...(startDate && { startDate: new Date(`${startDate}T00:00:00`).toISOString() }),
+            ...(endDate && { endDate: new Date(`${endDate}T23:59:59.999`).toISOString() })
+          }
+        }),
+        axios.get('/api/orders/analytics/status-stats')
+      ]);
+      if (isStale()) return;
+      setOrders(ordersResponse.data.orders);
+      setPagination(ordersResponse.data.pagination);
+      setStatusStats(statsResponse.data.data);
+      setError('');
+    } catch (err) {
+      if (!isStale()) setError(getErrorMessage(err, 'Failed to fetch orders'));
     } finally {
-      setLoading(false);
+      if (!isStale()) setLoading(false);
     }
-  };
+  }, [query]);
+
+  useEffect(() => {
+    let stale = false;
+    setLoading(true);
+    fetchOrders(() => stale);
+    return () => { stale = true; };
+  }, [fetchOrders]);
 
   const handleFilterChange = (e) => {
     const { name, value } = e.target;
@@ -54,6 +70,11 @@ const AdminOrders = () => {
   };
 
   const updateOrderStatus = async (orderId, newStatus) => {
+    if (newStatus === 'cancelled' &&
+        !window.confirm('Cancel this order? Its stock is returned and it cannot be reopened.')) {
+      return;
+    }
+
     try {
       await axios.patch(`/api/orders/${orderId}/status`, {
         status: newStatus
@@ -62,38 +83,9 @@ const AdminOrders = () => {
       fetchOrders();
     } catch (error) {
       console.error('Error updating order status:', error);
-      alert(error.response?.data?.message || 'Failed to update order status');
+      alert(getErrorMessage(error, 'Failed to update order status'));
     }
   };
-
-  const getStatusColor = (status) => {
-    const colors = {
-      pending: 'bg-yellow-100 text-yellow-800',
-      processing: 'bg-blue-100 text-blue-800',
-      shipped: 'bg-purple-100 text-purple-800',
-      delivered: 'bg-green-100 text-green-800',
-      cancelled: 'bg-red-100 text-red-800'
-    };
-    return colors[status] || 'bg-gray-100 text-gray-800';
-  };
-
-  const formatDate = (dateString) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-  };
-
-  if (loading) {
-    return (
-      <div className="flex justify-center items-center min-h-screen">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
-      </div>
-    );
-  }
 
   return (
     <div className="space-y-6">
@@ -165,6 +157,8 @@ const AdminOrders = () => {
       {/* Orders Table */}
       <div className="card">
         <div className="card-body">
+          {error && <div className="alert alert-error mb-4">{error}</div>}
+          {loading ? <Spinner /> : (<>
           <div className="overflow-x-auto">
             <table className="min-w-full">
               <thead>
@@ -195,15 +189,16 @@ const AdminOrders = () => {
                       <div className="text-sm">{formatDate(order.createdAt)}</div>
                     </td>
                     <td className="py-3 px-2">
-                      <div className="font-medium">${order.totalAmount}</div>
+                      <div className="font-medium">{formatPrice(order.totalAmount)}</div>
                       <div className="text-xs text-gray-500 capitalize">
-                        {order.paymentMethod.replace('_', ' ')}
+                        {formatLabel(order.paymentMethod)}
                       </div>
                     </td>
                     <td className="py-3 px-2">
                       <select
                         value={order.status}
                         onChange={(e) => updateOrderStatus(order._id, e.target.value)}
+                        disabled={order.status === 'cancelled'}
                         className={`text-sm px-2 py-1 rounded border-0 ${getStatusColor(order.status)}`}
                       >
                         {statusOptions.map(status => (
@@ -218,7 +213,7 @@ const AdminOrders = () => {
                         {order.items.length} item{order.items.length !== 1 ? 's' : ''}
                       </div>
                       <div className="text-xs text-gray-500">
-                        {order.items.reduce((sum, item) => sum + item.quantity, 0)} units
+                        {((units) => `${units} unit${units !== 1 ? 's' : ''}`)(order.items.reduce((sum, item) => sum + item.quantity, 0))}
                       </div>
                     </td>
                     <td className="py-3 px-2">
@@ -227,14 +222,14 @@ const AdminOrders = () => {
                           // Show order details
                           const details = `
 Order #${order.orderNumber}
-Customer: ${order.userId?.name} (${order.userId?.email})
+Customer: ${order.userId?.name || 'N/A'} (${order.userId?.email || 'N/A'})
 Date: ${formatDate(order.createdAt)}
-Total: $${order.totalAmount}
+Total: ${formatPrice(order.totalAmount)}
 Status: ${order.status}
-Payment: ${order.paymentMethod.replace('_', ' ')}
+Payment: ${formatLabel(order.paymentMethod)}
 
 Items:
-${order.items.map(item => `- ${item.productName} x${item.quantity} = $${item.total}`).join('\n')}
+${order.items.map(item => `- ${item.productName} x${item.quantity} = ${formatPrice(item.total)}`).join('\n')}
 
 Shipping Address:
 ${order.shippingAddress.street}
@@ -260,56 +255,20 @@ ${order.shippingAddress.country}
             </div>
           )}
 
-          {/* Pagination */}
-          {pagination.totalPages > 1 && (
-            <div className="flex justify-center space-x-2 mt-6">
-              <button
-                onClick={() => setFilters({ ...filters, page: pagination.currentPage - 1 })}
-                disabled={pagination.currentPage === 1}
-                className="px-3 py-2 bg-gray-200 text-gray-700 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-300"
-              >
-                Previous
-              </button>
-
-              {[...Array(Math.min(5, pagination.totalPages))].map((_, index) => {
-                const page = pagination.currentPage - 2 + index;
-                if (page < 1 || page > pagination.totalPages) return null;
-                
-                return (
-                  <button
-                    key={page}
-                    onClick={() => setFilters({ ...filters, page })}
-                    className={`px-3 py-2 rounded-lg ${
-                      page === pagination.currentPage
-                        ? 'bg-primary-600 text-white'
-                        : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-                    }`}
-                  >
-                    {page}
-                  </button>
-                );
-              })}
-
-              <button
-                onClick={() => setFilters({ ...filters, page: pagination.currentPage + 1 })}
-                disabled={pagination.currentPage === pagination.totalPages}
-                className="px-3 py-2 bg-gray-200 text-gray-700 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-300"
-              >
-                Next
-              </button>
-            </div>
-          )}
+          <Pagination
+            currentPage={pagination.currentPage}
+            totalPages={pagination.totalPages}
+            onChange={(page) => setFilters({ ...filters, page })}
+          />
+          </>)}
         </div>
       </div>
 
       {/* Order Statistics */}
-      <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid md:grid-cols-2 lg:grid-cols-5 gap-6">
         {statusOptions.map(status => {
-          const statusCount = orders.filter(order => order.status === status).length;
-          const statusTotal = orders
-            .filter(order => order.status === status)
-            .reduce((sum, order) => sum + order.totalAmount, 0);
-          
+          const stat = statusStats.find((s) => s.status === status);
+
           return (
             <div key={status} className="card">
               <div className="card-body text-center">
@@ -320,11 +279,11 @@ ${order.shippingAddress.country}
                   status === 'shipped' ? 'text-purple-600' :
                   'text-red-600'
                 }`}>
-                  {statusCount}
+                  {stat?.count || 0}
                 </div>
                 <div className="text-gray-600 capitalize">{status} Orders</div>
                 <div className="text-sm text-gray-500 mt-1">
-                  ${statusTotal.toFixed(2)}
+                  {formatPrice(stat?.totalValue)}
                 </div>
               </div>
             </div>

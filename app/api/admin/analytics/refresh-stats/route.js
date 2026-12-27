@@ -5,6 +5,12 @@ import MonthlyStats from '@/models/MonthlyStats';
 export const POST = route(async (req) => {
   const { year, month } = req.body;
 
+  const validInt = (value, min, max) =>
+    value === undefined || (Number.isInteger(Number(value)) && value >= min && value <= max);
+  if (!validInt(year, 1970, 9998) || !validInt(month, 1, 12) || (month && !year)) {
+    return json({ message: 'Provide a valid year and, optionally, a month from 1 to 12' }, 400);
+  }
+
   if (year && month) {
     // Refresh specific month
     const result = await MonthlyStats.refreshMonthlyStats(parseInt(year), parseInt(month));

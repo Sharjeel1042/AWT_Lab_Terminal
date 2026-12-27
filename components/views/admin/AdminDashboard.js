@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect } from 'react';
 import axios from '@/lib/axios';
+import Spinner from '@/components/Spinner';
+import { formatPrice, getStatusColor } from '@/lib/format';
 
 const AdminDashboard = () => {
   const [dashboardData, setDashboardData] = useState(null);
@@ -24,11 +26,7 @@ const AdminDashboard = () => {
   };
 
   if (loading) {
-    return (
-      <div className="flex justify-center items-center min-h-screen">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
-      </div>
-    );
+    return <Spinner />;
   }
 
   if (!dashboardData) {
@@ -83,7 +81,7 @@ const AdminDashboard = () => {
         <div className="card">
           <div className="card-body text-center">
             <div className="text-3xl font-bold text-yellow-600 mb-2">
-              ${overview.currentMonthRevenue}
+              {formatPrice(overview.currentMonthRevenue)}
             </div>
             <div className="text-gray-600">This Month Revenue</div>
           </div>
@@ -104,11 +102,11 @@ const AdminDashboard = () => {
               </div>
               <div className="flex justify-between">
                 <span>Revenue</span>
-                <span className="font-semibold">${overview.currentMonthRevenue}</span>
+                <span className="font-semibold">{formatPrice(overview.currentMonthRevenue)}</span>
               </div>
               <div className="flex justify-between">
                 <span>Avg Order Value</span>
-                <span className="font-semibold">${overview.averageOrderValue}</span>
+                <span className="font-semibold">{formatPrice(overview.averageOrderValue)}</span>
               </div>
             </div>
           </div>
@@ -126,7 +124,7 @@ const AdminDashboard = () => {
                   <span className="capitalize">{stat.status}</span>
                   <div className="flex items-center space-x-2">
                     <span className="font-semibold">{stat.count}</span>
-                    <span className="text-sm text-gray-500">(${stat.totalValue})</span>
+                    <span className="text-sm text-gray-500">({formatPrice(stat.totalValue)})</span>
                   </div>
                 </div>
               ))}
@@ -157,7 +155,7 @@ const AdminDashboard = () => {
                   <tr key={product._id} className="border-b">
                     <td className="py-2">{product.name}</td>
                     <td className="py-2">{product.category}</td>
-                    <td className="py-2">${product.price}</td>
+                    <td className="py-2">{formatPrice(product.price)}</td>
                     <td className="py-2">{product.totalSold}</td>
                     <td className="py-2">
                       <span className={`px-2 py-1 rounded text-sm ${
@@ -192,13 +190,8 @@ const AdminDashboard = () => {
                     <div className="text-sm text-gray-500">{order.userId?.name}</div>
                   </div>
                   <div className="text-right">
-                    <div className="font-semibold">${order.totalAmount}</div>
-                    <div className={`text-xs px-2 py-1 rounded ${
-                      order.status === 'pending' ? 'bg-yellow-100 text-yellow-800' :
-                      order.status === 'processing' ? 'bg-blue-100 text-blue-800' :
-                      order.status === 'delivered' ? 'bg-green-100 text-green-800' :
-                      'bg-gray-100 text-gray-800'
-                    }`}>
+                    <div className="font-semibold">{formatPrice(order.totalAmount)}</div>
+                    <div className={`text-xs px-2 py-1 rounded ${getStatusColor(order.status)}`}>
                       {order.status}
                     </div>
                   </div>
@@ -215,6 +208,9 @@ const AdminDashboard = () => {
           </div>
           <div className="card-body">
             <div className="space-y-3">
+              {tables.lowStockProducts.length === 0 && (
+                <p className="text-gray-500">All products are well stocked</p>
+              )}
               {tables.lowStockProducts.map((product) => (
                 <div key={product._id} className="flex justify-between items-center border-b pb-2">
                   <div>
@@ -222,9 +218,9 @@ const AdminDashboard = () => {
                     <div className="text-sm text-gray-500">{product.category}</div>
                   </div>
                   <div className="text-right">
-                    <div className="font-semibold">${product.price}</div>
+                    <div className="font-semibold">{formatPrice(product.price)}</div>
                     <div className="text-sm text-red-600">
-                      Only {product.stock} left
+                      {product.stock > 0 ? `Only ${product.stock} left` : 'Out of stock'}
                     </div>
                   </div>
                 </div>

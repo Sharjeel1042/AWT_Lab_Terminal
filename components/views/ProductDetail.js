@@ -5,6 +5,8 @@ import { useParams, useRouter } from 'next/navigation';
 import axios from '@/lib/axios';
 import { useCart } from '@/context/CartContext';
 import { useAuth } from '@/context/AuthContext';
+import Spinner from '@/components/Spinner';
+import { PLACEHOLDER_IMAGE, formatPrice, getErrorMessage } from '@/lib/format';
 
 const ProductDetail = () => {
   const { id } = useParams();
@@ -14,7 +16,7 @@ const ProductDetail = () => {
   const [quantity, setQuantity] = useState(1);
   const [error, setError] = useState('');
 
-  const { addToCart } = useCart();
+  const { addToCart, loading: cartLoading } = useCart();
   const { user } = useAuth();
 
   useEffect(() => {
@@ -24,10 +26,11 @@ const ProductDetail = () => {
   const fetchProduct = async () => {
     try {
       setLoading(true);
+      setError('');
       const response = await axios.get(`/api/products/${id}`);
       setProduct(response.data.product);
     } catch (error) {
-      setError('Product not found');
+      setError(getErrorMessage(error, 'Failed to load product'));
       console.error('Error fetching product:', error);
     } finally {
       setLoading(false);
@@ -41,26 +44,18 @@ const ProductDetail = () => {
       return;
     }
     
-    try {
-      await addToCart(product._id, quantity);
-      alert(`${quantity} ${product.name}(s) added to cart!`);
-    } catch (error) {
-      alert('Failed to add product to cart');
-    }
+    const result = await addToCart(product._id, quantity);
+    alert(result.success ? `${quantity} × ${product.name} added to cart!` : result.error);
   };
 
   if (loading) {
-    return (
-      <div className="flex justify-center items-center min-h-screen">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
-      </div>
-    );
+    return <Spinner />;
   }
 
   if (error || !product) {
     return (
       <div className="text-center py-20">
-        <h1 className="text-4xl font-bold text-gray-800 mb-4">Product Not Found</h1>
+        <h1 className="text-4xl font-bold text-gray-800 mb-4">Product Unavailable</h1>
         <p className="text-gray-600 mb-6">{error}</p>
         <button 
           onClick={() => router.push('/products')}
@@ -78,7 +73,7 @@ const ProductDetail = () => {
         {/* Product Image */}
         <div>
           <img 
-            src={product.imageUrl || 'https://via.placeholder.com/500x500?text=No+Image'} 
+            src={product.imageUrl || PLACEHOLDER_IMAGE} 
             alt={product.name}
             className="w-full h-96 object-cover rounded-lg shadow-md"
           />
@@ -90,7 +85,7 @@ const ProductDetail = () => {
             <h1 className="text-3xl font-bold text-gray-800 mb-2">{product.name}</h1>
             <div className="flex items-center space-x-4 mb-4">
               <span className="text-3xl font-bold text-primary-600">
-                ${product.price}
+                {formatPrice(product.price)}
               </span>
               <span className="bg-gray-100 text-gray-600 px-3 py-1 rounded-full">
                 {product.category}
@@ -116,7 +111,11 @@ const ProductDetail = () => {
             )}
           </div>
 
-          {product.stock > 0 ? (
+          {product.stock > 0 && user?.role === 'admin' ? (
+            <button onClick={() => router.push('/products')} className="btn-secondary">
+              Back to Products
+            </button>
+          ) : product.stock > 0 ? (
             <div className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -138,6 +137,7 @@ const ProductDetail = () => {
               <div className="flex space-x-4">
                 <button
                   onClick={handleAddToCart}
+                  disabled={cartLoading}
                   className="btn-primary flex-1"
                 >
                   Add to Cart

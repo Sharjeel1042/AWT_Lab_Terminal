@@ -1,11 +1,16 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import axios from '@/lib/axios';
+import Pagination from '@/components/Pagination';
+import Spinner from '@/components/Spinner';
+import useDebouncedValue from '@/lib/useDebouncedValue';
+import { PLACEHOLDER_IMAGE, formatPrice, getErrorMessage } from '@/lib/format';
 
 const AdminProducts = () => {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [editingProduct, setEditingProduct] = useState(null);
   const [filters, setFilters] = useState({
@@ -30,32 +35,35 @@ const AdminProducts = () => {
 
   const categories = ['Electronics', 'Clothing', 'Books', 'Home', 'Sports', 'Other'];
 
-  const defaultImage = 'https://placehold.co/300x300/EEE/31343C?text=No+Image';
+  // Wait for typing to stop before asking the server
+  const query = useDebouncedValue(filters);
+
+  const fetchProducts = useCallback(async (isStale = () => false) => {
+    try {
+      const response = await axios.get('/api/products', { params: { ...query, limit: 10 } });
+      if (isStale()) return;
+      const { products: found, pagination: paging } = response.data;
+      // The last item of the last page was deleted: go back to a page that exists
+      if (found.length === 0 && query.page > 1) {
+        setFilters((prev) => ({ ...prev, page: Math.max(1, paging.totalPages) }));
+        return;
+      }
+      setProducts(found);
+      setPagination(paging);
+      setError('');
+    } catch (err) {
+      if (!isStale()) setError(getErrorMessage(err, 'Failed to fetch products'));
+    } finally {
+      if (!isStale()) setLoading(false);
+    }
+  }, [query]);
 
   useEffect(() => {
-    fetchProducts();
-  }, [filters]);
-
-  const fetchProducts = async () => {
-    try {
-      setLoading(true);
-      const queryParams = new URLSearchParams({
-        page: filters.page,
-        limit: 10,
-        ...(filters.search && { search: filters.search }),
-        ...(filters.category && { category: filters.category })
-      });
-
-      const response = await axios.get(`/api/products?${queryParams}`);
-      setProducts(response.data.products);
-      setPagination(response.data.pagination);
-    } catch (error) {
-      console.error('Error fetching products:', error);
-      alert('Failed to fetch products');
-    } finally {
-      setLoading(false);
-    }
-  };
+    let stale = false;
+    setLoading(true);
+    fetchProducts(() => stale);
+    return () => { stale = true; };
+  }, [fetchProducts]);
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
@@ -74,7 +82,7 @@ const AdminProducts = () => {
       price: '',
       category: 'Electronics',
       stock: '',
-      imageUrl: defaultImage
+      imageUrl: PLACEHOLDER_IMAGE
     });
     setEditingProduct(null);
   };
@@ -105,12 +113,6 @@ const AdminProducts = () => {
     e.preventDefault();
     
     try {
-      const token = localStorage.getItem('token');
-      if (!token) {
-        alert('You must be logged in to perform this action');
-        return;
-      }
-
       // Validate required fields
       if (!formData.name || !formData.description || !formData.price || !formData.stock) {
         alert('Please fill in all required fields');
@@ -118,7 +120,7 @@ const AdminProducts = () => {
       }
 
       // Validate description length
-      if (formData.description.length < 10) {
+      if (formData.description.trim().length < 10) {
         alert('Description must be at least 10 characters long');
         return;
       }
@@ -132,7 +134,7 @@ const AdminProducts = () => {
       };
 
       // Validate numeric values
-      if (isNaN(productData.price) || productData.price <= 0) {
+      if (isNaN(productData.price) || productData.price < 0) {
         alert('Please enter a valid price');
         return;
       }
@@ -142,23 +144,13 @@ const AdminProducts = () => {
         return;
       }
 
-      console.log('Submitting product data:', productData);
-      console.log('Auth token exists:', !!token);
-
-      const config = {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        }
-      };
-
       if (editingProduct) {
-        const response = await axios.put(`/api/products/${editingProduct._id}`, productData, config);
-        console.log('Update response:', response.data);
+        // Leave stock out unless it was edited, so sales made meanwhile are not overwritten
+        if (productData.stock === editingProduct.stock) delete productData.stock;
+        await axios.put(`/api/products/${editingProduct._id}`, productData);
         alert('Product updated successfully!');
       } else {
-        const response = await axios.post('/api/products', productData, config);
-        console.log('Create response:', response.data);
+        await axios.post('/api/products', productData);
         alert('Product created successfully!');
       }
 
@@ -167,19 +159,7 @@ const AdminProducts = () => {
     } catch (error) {
       console.error('Error saving product:', error);
       
-      // Enhanced error handling
-      const errorResponse = error.response?.data;
-      let errorMessage = 'Failed to save product';
-      
-      if (errorResponse) {
-        if (errorResponse.errors && Array.isArray(errorResponse.errors)) {
-          errorMessage = errorResponse.errors.map(err => err.msg).join('\n');
-        } else if (errorResponse.message) {
-          errorMessage = errorResponse.message;
-        }
-      }
-      
-      alert(errorMessage);
+      alert(getErrorMessage(error, 'Failed to save product'));
     }
   };
 
@@ -194,7 +174,7 @@ const AdminProducts = () => {
       fetchProducts();
     } catch (error) {
       console.error('Error deleting product:', error);
-      alert('Failed to delete product');
+      alert(getErrorMessage(error, 'Failed to delete product'));
     }
   };
 
@@ -206,17 +186,9 @@ const AdminProducts = () => {
       fetchProducts();
     } catch (error) {
       console.error('Error updating stock:', error);
-      alert(error.response?.data?.message || 'Failed to update stock');
+      alert(getErrorMessage(error, 'Failed to update stock'));
     }
   };
-
-  if (loading) {
-    return (
-      <div className="flex justify-center items-center min-h-screen">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
-      </div>
-    );
-  }
 
   return (
     <div className="space-y-6">
@@ -274,6 +246,8 @@ const AdminProducts = () => {
       {/* Products Table */}
       <div className="card">
         <div className="card-body">
+          {error && <div className="alert alert-error mb-4">{error}</div>}
+          {loading ? <Spinner /> : (<>
           <div className="overflow-x-auto">
             <table className="min-w-full">
               <thead>
@@ -292,12 +266,12 @@ const AdminProducts = () => {
                   <tr key={product._id} className="border-b hover:bg-gray-50">
                     <td className="py-3 px-2">
                       <img
-                        src={product.imageUrl || defaultImage}
+                        src={product.imageUrl || PLACEHOLDER_IMAGE}
                         alt={product.name}
                         className="w-12 h-12 object-cover rounded"
                         onError={(e) => {
                           e.target.onerror = null;
-                          e.target.src = defaultImage;
+                          e.target.src = PLACEHOLDER_IMAGE;
                         }}
                       />
                     </td>
@@ -314,7 +288,7 @@ const AdminProducts = () => {
                         {product.category}
                       </span>
                     </td>
-                    <td className="py-3 px-2 font-medium">${product.price}</td>
+                    <td className="py-3 px-2 font-medium">{formatPrice(product.price)}</td>
                     <td className="py-3 px-2">
                       <div className="flex items-center space-x-2">
                         <button
@@ -368,50 +342,23 @@ const AdminProducts = () => {
             </table>
           </div>
 
-          {/* Pagination */}
-          {pagination.totalPages > 1 && (
-            <div className="flex justify-center space-x-2 mt-6">
-              <button
-                onClick={() => setFilters({ ...filters, page: pagination.currentPage - 1 })}
-                disabled={pagination.currentPage === 1}
-                className="px-3 py-2 bg-gray-200 text-gray-700 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-300"
-              >
-                Previous
-              </button>
-
-              {[...Array(pagination.totalPages)].map((_, index) => {
-                const page = index + 1;
-                return (
-                  <button
-                    key={page}
-                    onClick={() => setFilters({ ...filters, page })}
-                    className={`px-3 py-2 rounded-lg ${
-                      page === pagination.currentPage
-                        ? 'bg-primary-600 text-white'
-                        : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-                    }`}
-                  >
-                    {page}
-                  </button>
-                );
-              })}
-
-              <button
-                onClick={() => setFilters({ ...filters, page: pagination.currentPage + 1 })}
-                disabled={pagination.currentPage === pagination.totalPages}
-                className="px-3 py-2 bg-gray-200 text-gray-700 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-300"
-              >
-                Next
-              </button>
-            </div>
+          {products.length === 0 && (
+            <p className="text-center text-gray-500 py-8">No products found</p>
           )}
+
+          <Pagination
+            currentPage={pagination.currentPage}
+            totalPages={pagination.totalPages}
+            onChange={(page) => setFilters({ ...filters, page })}
+          />
+          </>)}
         </div>
       </div>
 
       {/* Product Form Modal */}
       {showModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-lg w-full max-w-2xl">
+        <div className="fixed inset-0 !mt-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-lg w-full max-w-2xl max-h-full overflow-y-auto">
             <div className="p-6">
               <h2 className="text-2xl font-bold mb-4">
                 {editingProduct ? 'Edit Product' : 'Add New Product'}
@@ -424,13 +371,13 @@ const AdminProducts = () => {
                     name="name"
                     value={formData.name}
                     onChange={handleInputChange}
-                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                    className="form-input mt-1"
                     required
                     minLength="2"
                     maxLength="100"
-                    pattern="[a-zA-Z0-9\s\-_.,!]+"
+                    pattern="[^<>]+"
                   />
-                  <p className="mt-1 text-sm text-gray-500">2-100 characters, letters, numbers, and basic punctuation only</p>
+                  <p className="mt-1 text-sm text-gray-500">2-100 characters, without &lt; or &gt;</p>
                 </div>
 
                 <div className="mb-4">
@@ -441,7 +388,7 @@ const AdminProducts = () => {
                     name="description"
                     value={formData.description}
                     onChange={handleInputChange}
-                    className="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
+                    className="form-input"
                     rows="4"
                     required
                     minLength="10"
@@ -459,7 +406,7 @@ const AdminProducts = () => {
                     name="price"
                     value={formData.price}
                     onChange={handleInputChange}
-                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                    className="form-input mt-1"
                     required
                     min="0"
                     max="999999"
@@ -474,7 +421,7 @@ const AdminProducts = () => {
                     name="category"
                     value={formData.category}
                     onChange={handleInputChange}
-                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                    className="form-input mt-1"
                     required
                   >
                     <option value="">Select a category</option>
@@ -494,7 +441,7 @@ const AdminProducts = () => {
                     name="stock"
                     value={formData.stock}
                     onChange={handleInputChange}
-                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                    className="form-input mt-1"
                     required
                     min="0"
                     step="1"
@@ -509,7 +456,7 @@ const AdminProducts = () => {
                     name="imageUrl"
                     value={formData.imageUrl}
                     onChange={handleInputChange}
-                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                    className="form-input mt-1"
                     placeholder="https://example.com/image.jpg"
                   />
                   <p className="mt-1 text-sm text-gray-500">Optional. Must be a valid URL</p>

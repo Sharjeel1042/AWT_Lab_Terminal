@@ -1,6 +1,5 @@
-import { route, json, isObjectId } from '@/lib/api';
-import { Order } from '@/models/Order';
-import { Product } from '@/models/Product';
+import { route, json, isObjectId, HttpError } from '@/lib/api';
+import { changeOrderStatus } from '@/lib/orderStatus';
 
 // Cancel Order - Customer can cancel pending orders
 export const PATCH = route(async (req) => {
@@ -10,29 +9,11 @@ export const PATCH = route(async (req) => {
     return json({ message: 'Invalid order ID format' }, 400);
   }
 
-  // Find order and check ownership
-  const order = await Order.findOne({ _id: id, userId: req.user._id });
-
-  if (!order) {
-    return json({ message: 'Order not found' }, 404);
-  }
-
-  if (order.status !== 'pending') {
-    return json({ message: `Cannot cancel order. Current status: ${order.status}` }, 400);
-  }
-
-  order.status = 'cancelled';
-  await order.save();
-
-  // Restore product stock
-  try {
-    for (const item of order.items) {
-      await Product.updateStockSafe(item.productId, item.quantity);
-      console.log(`Restored stock for product ${item.productId}: +${item.quantity}`);
+  const order = await changeOrderStatus({ _id: id, userId: req.user._id }, 'cancelled', (current) => {
+    if (current.status !== 'pending') {
+      throw new HttpError(400, `Cannot cancel order. Current status: ${current.status}`);
     }
-  } catch (stockError) {
-    console.error('Error restoring stock after cancellation:', stockError);
-  }
+  });
 
   return json({ message: 'Order cancelled successfully', order });
 }, { auth: true, errorMessage: 'Failed to cancel order' });

@@ -1,9 +1,8 @@
 import { route, json } from '@/lib/api';
-import { generateToken } from '@/lib/auth';
 import { publicUser } from '@/lib/authResponse';
 import { User, userValidation } from '@/models/User';
 
-// Register Admin Route (for demo purposes - in production, this should be more restricted)
+// Create another admin account - Admin Only (the first admin comes from the seed script)
 export const POST = route(async (req) => {
   const { name, email, password } = req.body;
 
@@ -23,13 +22,11 @@ export const POST = route(async (req) => {
 
     await user.save();
 
-    const token = generateToken(user._id);
-
-    return json({ message: 'Admin registered successfully', token, user: publicUser(user) }, 201);
+    return json({ message: 'Admin registered successfully', user: publicUser(user) }, 201);
   } catch (error) {
     if (error.code === 11000) {
       return json({ message: 'Email already registered' }, 400);
     }
     throw error;
   }
-}, { validate: userValidation.register, errorMessage: 'Admin registration failed' });
+}, { roles: ['admin'], validate: userValidation.register, errorMessage: 'Admin registration failed' });

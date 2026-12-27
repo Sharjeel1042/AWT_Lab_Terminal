@@ -1,16 +1,17 @@
-import { route, json } from '@/lib/api';
+import { route, json, escapeRegex, getPaging } from '@/lib/api';
 import { User } from '@/models/User';
 
 // Get All Users for Admin Management
 export const GET = route(async (req) => {
-  const { page = 1, limit = 20, search, role } = req.query;
+  const { search, role } = req.query;
+  const { page, limit, skip } = getPaging(req.query, 20);
 
   // Build query
   const query = {};
   if (search) {
     query.$or = [
-      { name: { $regex: search, $options: 'i' } },
-      { email: { $regex: search, $options: 'i' } }
+      { name: { $regex: escapeRegex(search), $options: 'i' } },
+      { email: { $regex: escapeRegex(search), $options: 'i' } }
     ];
   }
   if (role && ['customer', 'admin'].includes(role)) {
@@ -19,9 +20,9 @@ export const GET = route(async (req) => {
 
   const users = await User.find(query)
     .select('-password -__v')
-    .sort({ createdAt: -1 })
-    .limit(parseInt(limit))
-    .skip((parseInt(page) - 1) * parseInt(limit));
+    .sort({ createdAt: -1, _id: -1 })
+    .limit(limit)
+    .skip(skip);
 
   const totalUsers = await User.countDocuments(query);
 
@@ -29,11 +30,11 @@ export const GET = route(async (req) => {
     message: 'Users retrieved successfully',
     users,
     pagination: {
-      currentPage: parseInt(page),
-      totalPages: Math.ceil(totalUsers / parseInt(limit)),
+      currentPage: page,
+      totalPages: Math.ceil(totalUsers / limit),
       totalUsers,
-      hasNext: parseInt(page) * parseInt(limit) < totalUsers,
-      hasPrev: parseInt(page) > 1
+      hasNext: page * limit < totalUsers,
+      hasPrev: page > 1
     }
   });
 }, { roles: ['admin'], errorMessage: 'Failed to retrieve users' });

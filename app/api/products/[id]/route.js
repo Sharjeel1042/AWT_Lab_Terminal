@@ -1,5 +1,5 @@
 import { route, json, isObjectId } from '@/lib/api';
-import { Product, productValidation } from '@/models/Product';
+import { Product, productValidation, DEFAULT_IMAGE } from '@/models/Product';
 
 // Get Single Product - CRUD Operation (Read)
 export const GET = route(async (req) => {
@@ -34,8 +34,11 @@ export const PUT = route(async (req) => {
   if (req.body.price !== undefined) updates.price = parseFloat(req.body.price);
   if (req.body.category) updates.category = req.body.category;
   if (req.body.stock !== undefined) updates.stock = parseInt(req.body.stock);
-  if (req.body.imageUrl) updates.imageUrl = req.body.imageUrl;
+  if (req.body.imageUrl !== undefined) updates.imageUrl = req.body.imageUrl || DEFAULT_IMAGE;
   if (req.body.isActive !== undefined) updates.isActive = req.body.isActive;
+
+  // Setting stock directly must also bump the version used for concurrency control
+  if (updates.stock !== undefined) updates.$inc = { version: 1 };
 
   const product = await Product.findByIdAndUpdate(id, updates, { new: true, runValidators: true });
 

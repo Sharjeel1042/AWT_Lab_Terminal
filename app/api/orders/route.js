@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { route, json } from '@/lib/api';
+import { route, json, round2, escapeRegex, getPaging, HttpError } from '@/lib/api';
 import { clearCartForUser } from '@/lib/cartStore';
 import { Order, orderValidation } from '@/models/Order';
 import { Product } from '@/models/Product';
@@ -9,12 +9,11 @@ const STATUSES = ['pending', 'processing', 'shipped', 'delivered', 'cancelled'];
 // Create Order with MongoDB Transaction - Transactions Feature
 export const POST = route(async (req) => {
   const userId = req.user._id;
-  const { shippingAddress, paymentMethod, items } = req.body;
-
-  // Validate items array
-  if (!items || !Array.isArray(items) || items.length === 0) {
-    return json({ message: 'No items provided in the order' }, 400);
-  }
+  const { shippingAddress, paymentMethod } = req.body;
+  const items = req.body.items.map((item) => ({
+    productId: item.productId,
+    quantity: Number(item.quantity)
+  }));
 
   // Start MongoDB session for transaction
   const session = await mongoose.startSession();
@@ -32,11 +31,11 @@ export const POST = route(async (req) => {
         const product = await Product.findById(item.productId).session(session);
 
         if (!product || !product.isActive) {
-          throw new Error(`Product ${item.productId} is no longer available`);
+          throw new HttpError(409, `Product ${item.productId} is no longer available`);
         }
 
         if (product.stock < item.quantity) {
-          throw new Error(`Insufficient stock for ${product.name}. Available: ${product.stock}, Requested: ${item.quantity}`);
+          throw new HttpError(409, `Insufficient stock for ${product.name}. Available: ${product.stock}, Requested: ${item.quantity}`);
         }
 
         const orderItem = {
@@ -44,7 +43,7 @@ export const POST = route(async (req) => {
           productName: product.name,
           quantity: item.quantity,
           price: product.price,
-          total: item.quantity * product.price
+          total: round2(item.quantity * product.price)
         };
 
         orderItems.push(orderItem);
@@ -55,7 +54,7 @@ export const POST = route(async (req) => {
       const orderData = {
         userId,
         items: orderItems,
-        totalAmount: Math.round(totalAmount * 100) / 100,
+        totalAmount: round2(totalAmount),
         shippingAddress,
         paymentMethod,
         status: 'pending',
@@ -80,11 +79,11 @@ export const POST = route(async (req) => {
       }
 
       // Step 4: Log order activity (audit trail)
-      console.log(`Order ${order.orderNumber} processed successfully. Total: $${totalAmount}`);
-    });
+      console.log(`Order ${order.orderNumber} processed successfully. Total: $${order.totalAmount}`);
 
-    // Step 5: Clear user's cart (outside transaction)
-    clearCartForUser(userId.toString());
+      // Step 5: Clear user's cart
+      await clearCartForUser(userId, session);
+    });
 
     return json({
       message: 'Order placed successfully',
@@ -101,7 +100,6 @@ export const POST = route(async (req) => {
   } catch (error) {
     // Transaction will auto-rollback on error
     if (error.message.includes('Insufficient stock') ||
-        error.message.includes('no longer available') ||
         error.message.includes('concurrent modification')) {
       return json({ message: error.message }, 409);
     }
@@ -113,7 +111,8 @@ export const POST = route(async (req) => {
 
 // Get Orders for Admin Dashboard - CRUD Operation (Read) - Admin Only
 export const GET = route(async (req) => {
-  const { page = 1, limit = 20, status, search, startDate, endDate } = req.query;
+  const { status, search, startDate, endDate } = req.query;
+  const { page, limit, skip } = getPaging(req.query, 20);
 
   const query = {};
 
@@ -124,18 +123,25 @@ export const GET = route(async (req) => {
   if (startDate || endDate) {
     query.createdAt = {};
     if (startDate) query.createdAt.$gte = new Date(startDate);
-    if (endDate) query.createdAt.$lte = new Date(endDate);
+    if (endDate) {
+      // A date without a time means "up to the end of that day"
+      const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(endDate);
+      query.createdAt.$lte = new Date(dateOnly ? `${endDate}T23:59:59.999Z` : endDate);
+    }
+    if (Object.values(query.createdAt).some((date) => isNaN(date))) {
+      return json({ message: 'Invalid date' }, 400);
+    }
   }
 
   if (search) {
-    query.orderNumber = { $regex: search, $options: 'i' };
+    query.orderNumber = { $regex: escapeRegex(search), $options: 'i' };
   }
 
   const orders = await Order.find(query)
     .populate('userId', 'name email')
     .sort({ createdAt: -1 })
-    .limit(parseInt(limit))
-    .skip((parseInt(page) - 1) * parseInt(limit));
+    .limit(limit)
+    .skip(skip);
 
   const totalOrders = await Order.countDocuments(query);
 
@@ -143,11 +149,11 @@ export const GET = route(async (req) => {
     message: 'Orders retrieved successfully',
     orders,
     pagination: {
-      currentPage: parseInt(page),
-      totalPages: Math.ceil(totalOrders / parseInt(limit)),
+      currentPage: page,
+      totalPages: Math.ceil(totalOrders / limit),
       totalOrders,
-      hasNext: parseInt(page) * parseInt(limit) < totalOrders,
-      hasPrev: parseInt(page) > 1
+      hasNext: page * limit < totalOrders,
+      hasPrev: page > 1
     },
     filters: { status, search, startDate, endDate }
   });

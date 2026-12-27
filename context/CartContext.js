@@ -1,7 +1,8 @@
 'use client';
 
-import React, { createContext, useContext, useReducer, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useReducer, useEffect } from 'react';
 import axios from '@/lib/axios';
+import { getErrorMessage } from '@/lib/format';
 import { useAuth } from '@/context/AuthContext';
 
 // Initial state
@@ -10,6 +11,7 @@ const initialState = {
   itemCount: 0,
   cartTotal: 0,
   loading: false,
+  loaded: false, // true once the cart has been fetched
   error: null
 };
 
@@ -48,18 +50,11 @@ const cartReducer = (state, action) => {
         itemCount: action.payload.itemCount,
         cartTotal: action.payload.cartTotal,
         loading: false,
+        loaded: true,
         error: null
       };
     
     case CartActionTypes.ADD_TO_CART_SUCCESS:
-      return {
-        ...state,
-        itemCount: action.payload.cartSummary.itemCount,
-        cartTotal: action.payload.cartSummary.cartTotal,
-        loading: false,
-        error: null
-      };
-    
     case CartActionTypes.UPDATE_CART_SUCCESS:
     case CartActionTypes.REMOVE_FROM_CART_SUCCESS:
       return {
@@ -68,6 +63,7 @@ const cartReducer = (state, action) => {
         itemCount: action.payload.cart.itemCount,
         cartTotal: action.payload.cart.cartTotal,
         loading: false,
+        loaded: true,
         error: null
       };
     
@@ -101,11 +97,8 @@ const CartContext = createContext();
 
 // Cart provider component
 export const CartProvider = ({ children }) => {
-  const [state, dispatch] = useReducer(cartReducer, {
-    ...initialState,
-    cart: { items: [], itemCount: 0, cartTotal: 0 }
-  });
-  const { isAuthenticated } = useAuth();
+  const [state, dispatch] = useReducer(cartReducer, initialState);
+  const { isAuthenticated, token } = useAuth();
 
   // Load cart when user authenticates
   useEffect(() => {
@@ -118,7 +111,7 @@ export const CartProvider = ({ children }) => {
     };
 
     initCart();
-  }, [isAuthenticated]);
+  }, [token]);
 
   // Load cart function
   const loadCart = async () => {
@@ -133,7 +126,7 @@ export const CartProvider = ({ children }) => {
         payload: response.data.cart
       });
     } catch (error) {
-      const errorMessage = error.response?.data?.message || 'Failed to load cart';
+      const errorMessage = getErrorMessage(error, 'Failed to load cart');
       dispatch({
         type: CartActionTypes.LOAD_CART_FAILURE,
         payload: errorMessage
@@ -160,12 +153,9 @@ export const CartProvider = ({ children }) => {
         payload: response.data
       });
       
-      // Reload cart to get updated items
-      await loadCart();
-      
       return { success: true, message: response.data.message };
     } catch (error) {
-      const errorMessage = error.response?.data?.message || 'Failed to add item to cart';
+      const errorMessage = getErrorMessage(error, 'Failed to add item to cart');
       dispatch({
         type: CartActionTypes.ADD_TO_CART_FAILURE,
         payload: errorMessage
@@ -193,7 +183,7 @@ export const CartProvider = ({ children }) => {
       
       return { success: true, message: response.data.message };
     } catch (error) {
-      const errorMessage = error.response?.data?.message || 'Failed to update cart';
+      const errorMessage = getErrorMessage(error, 'Failed to update cart');
       dispatch({
         type: CartActionTypes.UPDATE_CART_FAILURE,
         payload: errorMessage
@@ -207,6 +197,8 @@ export const CartProvider = ({ children }) => {
   const removeFromCart = async (productId) => {
     if (!isAuthenticated()) return;
 
+    dispatch({ type: CartActionTypes.UPDATE_CART_START });
+
     try {
       const response = await axios.delete(`/api/cart/item/${productId}`);
       
@@ -217,7 +209,11 @@ export const CartProvider = ({ children }) => {
       
       return { success: true, message: response.data.message };
     } catch (error) {
-      const errorMessage = error.response?.data?.message || 'Failed to remove item';
+      const errorMessage = getErrorMessage(error, 'Failed to remove item');
+      dispatch({
+        type: CartActionTypes.UPDATE_CART_FAILURE,
+        payload: errorMessage
+      });
       return { success: false, error: errorMessage };
     }
   };
@@ -227,11 +223,11 @@ export const CartProvider = ({ children }) => {
     if (!isAuthenticated()) return;
 
     try {
-      await axios.delete('/api/cart');
-      dispatch({ type: CartActionTypes.CLEAR_CART });
+      const response = await axios.delete('/api/cart');
+      dispatch({ type: CartActionTypes.UPDATE_CART_SUCCESS, payload: response.data });
       return { success: true };
     } catch (error) {
-      const errorMessage = error.response?.data?.message || 'Failed to clear cart';
+      const errorMessage = getErrorMessage(error, 'Failed to clear cart');
       return { success: false, error: errorMessage };
     }
   };
@@ -241,19 +237,6 @@ export const CartProvider = ({ children }) => {
     dispatch({ type: CartActionTypes.CLEAR_ERROR });
   };
 
-  // Get cart summary (for header)
-  const getCartSummary = async () => {
-    if (!isAuthenticated()) return { itemCount: 0, cartTotal: 0 };
-
-    try {
-      const response = await axios.get('/api/cart/summary');
-      return response.data;
-    } catch (error) {
-      console.error('Failed to get cart summary:', error);
-      return { itemCount: 0, cartTotal: 0 };
-    }
-  };
-
   const value = {
     cart: {
       items: state.items || [],
@@ -261,8 +244,11 @@ export const CartProvider = ({ children }) => {
       cartTotal: state.cartTotal || 0
     },
     cartItemCount: state.itemCount || 0,
+    cartTotal: state.cartTotal || 0,
     loading: state.loading,
+    loaded: state.loaded,
     error: state.error,
+    loadCart,
     addToCart,
     updateQuantity: updateCartItem,
     removeFromCart,

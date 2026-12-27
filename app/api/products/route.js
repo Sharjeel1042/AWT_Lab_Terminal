@@ -1,19 +1,21 @@
-import { route, json } from '@/lib/api';
+import { route, json, escapeRegex, getPaging } from '@/lib/api';
 import { Product, productValidation } from '@/models/Product';
 
 const CATEGORIES = ['Electronics', 'Clothing', 'Books', 'Home', 'Sports', 'Other'];
+const SORTS = ['createdAt', '-createdAt', 'price', '-price', 'name', '-name', 'totalSold', '-totalSold'];
 
 // Get All Products with Pagination and Search - CRUD Operation (Read)
 export const GET = route(async (req) => {
   const {
-    page = 1,
-    limit = 12,
     category,
     search,
     minPrice,
     maxPrice,
-    sort = '-createdAt'
+    sort: requestedSort
   } = req.query;
+  const sort = SORTS.includes(requestedSort) ? requestedSort : '-createdAt';
+
+  const { page, limit } = getPaging(req.query, 12);
 
   // Build query with input sanitization - NoSQL Injection Prevention
   const query = { isActive: true };
@@ -25,26 +27,21 @@ export const GET = route(async (req) => {
   if (search) {
     // Use regex for partial and case-insensitive match
     query.$or = [
-      { name: { $regex: search, $options: 'i' } },
-      { description: { $regex: search, $options: 'i' } }
+      { name: { $regex: escapeRegex(search), $options: 'i' } },
+      { description: { $regex: escapeRegex(search), $options: 'i' } }
     ];
   }
 
-  if (minPrice || maxPrice) {
-    query.price = {};
-    if (minPrice && !isNaN(parseFloat(minPrice))) {
-      query.price.$gte = parseFloat(minPrice);
-    }
-    if (maxPrice && !isNaN(parseFloat(maxPrice))) {
-      query.price.$lte = parseFloat(maxPrice);
-    }
-  }
+  const priceRange = {};
+  if (!isNaN(parseFloat(minPrice))) priceRange.$gte = parseFloat(minPrice);
+  if (!isNaN(parseFloat(maxPrice))) priceRange.$lte = parseFloat(maxPrice);
+  if (Object.keys(priceRange).length > 0) query.price = priceRange;
 
   // Pagination options
   const options = {
-    page: parseInt(page),
-    limit: parseInt(limit),
-    sort,
+    page,
+    limit,
+    sort: `${sort} _id`, // _id keeps pages stable when values are equal
     populate: [],
     lean: true
   };

@@ -3,6 +3,10 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import axios from '@/lib/axios';
+import Pagination from '@/components/Pagination';
+import Spinner from '@/components/Spinner';
+import useOrderActions from '@/lib/useOrderActions';
+import { PLACEHOLDER_IMAGE, formatDate, formatLabel, formatPrice, getStatusColor } from '@/lib/format';
 
 const Orders = () => {
   const [orders, setOrders] = useState([]);
@@ -35,47 +39,10 @@ const Orders = () => {
     fetchOrders(currentPage);
   }, [currentPage, fetchOrders]);
 
-  const handleCancelOrder = async (orderId) => {
-    if (!window.confirm('Are you sure you want to cancel this order?')) {
-      return;
-    }
-
-    try {
-      await axios.patch(`/api/orders/${orderId}/cancel`);
-      alert('Order cancelled successfully');
-      fetchOrders(currentPage); // Refresh current page
-    } catch (error) {
-      alert('Failed to cancel order: ' + (error.response?.data?.message || 'Unknown error'));
-    }
-  };
-
-  const getStatusColor = (status) => {
-    const colors = {
-      pending: 'bg-yellow-100 text-yellow-800',
-      processing: 'bg-blue-100 text-blue-800',
-      shipped: 'bg-purple-100 text-purple-800',
-      delivered: 'bg-green-100 text-green-800',
-      cancelled: 'bg-red-100 text-red-800'
-    };
-    return colors[status] || 'bg-gray-100 text-gray-800';
-  };
-
-  const formatDate = (dateString) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-  };
+  const { cancelOrder, reorder } = useOrderActions(() => fetchOrders(currentPage));
 
   if (loading) {
-    return (
-      <div className="flex justify-center items-center min-h-screen">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
-      </div>
-    );
+    return <Spinner />;
   }
 
   if (error) {
@@ -128,7 +95,7 @@ const Orders = () => {
                   <span className={`px-3 py-1 rounded-full text-sm font-medium ${getStatusColor(order.status)}`}>
                     {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
                   </span>
-                  <p className="text-lg font-bold mt-2">${order.totalAmount}</p>
+                  <p className="text-lg font-bold mt-2">{formatPrice(order.totalAmount)}</p>
                 </div>
               </div>
             </div>
@@ -139,14 +106,14 @@ const Orders = () => {
                 {order.items.map((item, index) => (
                   <div key={index} className="flex items-center space-x-4">
                     <img 
-                      src={item.productId?.imageUrl || 'https://via.placeholder.com/60x60?text=No+Image'} 
+                      src={item.productId?.imageUrl || PLACEHOLDER_IMAGE} 
                       alt={item.productName}
-                      className="w-15 h-15 object-cover rounded"
+                      className="w-16 h-16 object-cover rounded"
                     />
                     <div className="flex-1">
                       <h4 className="font-medium">{item.productName}</h4>
                       <p className="text-sm text-gray-500">
-                        ${item.price} × {item.quantity} = ${item.total}
+                        {formatPrice(item.price)} × {item.quantity} = {formatPrice(item.total)}
                       </p>
                     </div>
                   </div>
@@ -167,7 +134,7 @@ const Orders = () => {
               <div className="border-t pt-4 mt-4">
                 <h4 className="font-medium mb-2">Payment Method</h4>
                 <p className="text-sm text-gray-600 capitalize">
-                  {order.paymentMethod.replace('_', ' ')}
+                  {formatLabel(order.paymentMethod)}
                 </p>
               </div>
               
@@ -182,7 +149,7 @@ const Orders = () => {
                 
                 {order.status === 'pending' && (
                   <button
-                    onClick={() => handleCancelOrder(order._id)}
+                    onClick={() => cancelOrder(order._id)}
                     className="btn-danger"
                   >
                     Cancel Order
@@ -190,7 +157,7 @@ const Orders = () => {
                 )}
                 
                 {order.status === 'delivered' && (
-                  <button className="btn-secondary" disabled>
+                  <button onClick={() => reorder(order)} className="btn-secondary">
                     Reorder
                   </button>
                 )}
@@ -200,43 +167,7 @@ const Orders = () => {
         ))}
       </div>
       
-      {/* Pagination */}
-      {pagination.totalPages > 1 && (
-        <div className="flex justify-center space-x-2 mt-8">
-          <button
-            onClick={() => setCurrentPage(currentPage - 1)}
-            disabled={currentPage === 1}
-            className="px-3 py-2 bg-gray-200 text-gray-700 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-300"
-          >
-            Previous
-          </button>
-
-          {[...Array(pagination.totalPages)].map((_, index) => {
-            const page = index + 1;
-            return (
-              <button
-                key={page}
-                onClick={() => setCurrentPage(page)}
-                className={`px-3 py-2 rounded-lg ${
-                  page === currentPage
-                    ? 'bg-primary-600 text-white'
-                    : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-                }`}
-              >
-                {page}
-              </button>
-            );
-          })}
-
-          <button
-            onClick={() => setCurrentPage(currentPage + 1)}
-            disabled={currentPage === pagination.totalPages}
-            className="px-3 py-2 bg-gray-200 text-gray-700 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-300"
-          >
-            Next
-          </button>
-        </div>
-      )}
+      <Pagination currentPage={currentPage} totalPages={pagination.totalPages} onChange={setCurrentPage} />
     </div>
   );
 };

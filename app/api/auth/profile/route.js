@@ -20,11 +20,19 @@ export const PUT = route(async (req) => {
     }
   }
 
-  const updatedUser = await User.findByIdAndUpdate(
-    req.user._id,
-    updates,
-    { new: true, runValidators: true }
-  ).select('-password -__v');
+  let updatedUser;
+  try {
+    updatedUser = await User.findByIdAndUpdate(
+      req.user._id,
+      updates,
+      { new: true, runValidators: true }
+    ).select('-password -__v');
+  } catch (error) {
+    if (error.code === 11000) {
+      return json({ message: 'Email already in use by another account' }, 400);
+    }
+    throw error;
+  }
 
   return json({ message: 'Profile updated successfully', user: updatedUser });
 }, {
@@ -32,11 +40,13 @@ export const PUT = route(async (req) => {
   validate: [
     body('name')
       .optional()
+      .isString()
       .trim()
       .isLength({ min: 2, max: 50 })
       .withMessage('Name must be between 2 and 50 characters'),
     body('email')
       .optional()
+      .isString()
       .isEmail()
       .withMessage('Please provide a valid email')
       .normalizeEmail()

@@ -2,6 +2,8 @@ import mongoose from 'mongoose';
 import mongoosePaginate from 'mongoose-paginate-v2';
 import { body } from 'express-validator';
 
+export const DEFAULT_IMAGE = 'https://placehold.co/300x300/EEE/31343C?text=No+Image';
+
 // MongoDB Schema with Concurrency Control - Product Model
 const productSchema = new mongoose.Schema({
   name: {
@@ -60,9 +62,9 @@ const productSchema = new mongoose.Schema({
     ref: 'User',
     default: null
   },
-      imageUrl: {
+  imageUrl: {
     type: String,
-    default: 'https://dummyimage.com/300x300/e0e0e0/ffffff&text=No+Image'
+    default: DEFAULT_IMAGE
   },
   isActive: {
     type: Boolean,
@@ -218,13 +220,15 @@ productSchema.statics.getBestSelling = function(limit = 5) {
 const productValidation = {
   create: [
     body('name')
+      .isString()
       .trim()
       .isLength({ min: 2, max: 100 })
       .withMessage('Product name must be between 2 and 100 characters')
-      .matches(/^[a-zA-Z0-9\s\-_.,!]+$/)
+      .matches(/^[^<>]+$/)
       .withMessage('Product name contains invalid characters'),
     
     body('description')
+      .isString()
       .trim()
       .isLength({ min: 10, max: 1000 })
       .withMessage('Description must be between 10 and 1000 characters'),
@@ -242,7 +246,7 @@ const productValidation = {
       .withMessage('Stock must be a non-negative integer'),
     
     body('imageUrl')
-      .optional()
+      .optional({ values: 'falsy' })
       .isURL()
       .withMessage('Image URL must be valid')
   ],
@@ -250,9 +254,34 @@ const productValidation = {
   update: [
     body('name')
       .optional()
+      .isString()
       .trim()
       .isLength({ min: 2, max: 100 })
-      .withMessage('Product name must be between 2 and 100 characters'),
+      .withMessage('Product name must be between 2 and 100 characters')
+      .matches(/^[^<>]+$/)
+      .withMessage('Product name contains invalid characters'),
+    
+    body('description')
+      .optional()
+      .isString()
+      .trim()
+      .isLength({ min: 10, max: 1000 })
+      .withMessage('Description must be between 10 and 1000 characters'),
+    
+    body('category')
+      .optional()
+      .isIn(['Electronics', 'Clothing', 'Books', 'Home', 'Sports', 'Other'])
+      .withMessage('Invalid category'),
+    
+    body('imageUrl')
+      .optional({ values: 'falsy' })
+      .isURL()
+      .withMessage('Image URL must be valid'),
+    
+    body('isActive')
+      .optional()
+      .isBoolean({ strict: true })
+      .withMessage('isActive must be true or false'),
     
     body('price')
       .optional()

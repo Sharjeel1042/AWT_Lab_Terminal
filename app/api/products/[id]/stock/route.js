@@ -10,15 +10,18 @@ export const PATCH = route(async (req) => {
     return json({ message: 'Invalid product ID format' }, 400);
   }
 
-  if (!quantityChange || isNaN(parseInt(quantityChange))) {
+  if (!Number.isInteger(Number(quantityChange)) || Number(quantityChange) === 0) {
     return json({ message: 'Valid quantity change is required' }, 400);
   }
 
   try {
     // Use OCC (Optimistic Concurrency Control) method
-    const updatedProduct = await Product.updateStockSafe(id, parseInt(quantityChange));
+    const updatedProduct = await Product.updateStockSafe(id, Number(quantityChange));
     return json({ message: 'Product stock updated successfully', product: updatedProduct });
   } catch (error) {
+    if (error.message === 'Product not found') {
+      return json({ message: error.message }, 404);
+    }
     if (error.message.includes('concurrent modification') ||
         error.message.includes('Insufficient stock') ||
         error.message.includes('locked')) {
