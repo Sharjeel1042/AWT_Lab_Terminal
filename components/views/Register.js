@@ -3,6 +3,8 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import AuthLayout from '@/components/AuthLayout';
+import Field from '@/components/Field';
 import { useAuth } from '@/context/AuthContext';
 
 const Register = () => {
@@ -59,94 +61,68 @@ const Register = () => {
   };
 
   return (
-    <div className="max-w-md mx-auto bg-white rounded-lg shadow-md p-6">
-      <h2 className="text-2xl font-bold text-center mb-6">Register</h2>
-      
-      {error && (
-        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded mb-4">
-          {error}
-        </div>
-      )}
+    <AuthLayout title="Create your account">
+      <form onSubmit={handleSubmit} className="space-y-5">
+        {error && <div role="alert" className="alert-error">{error}</div>}
 
-      <form onSubmit={handleSubmit}>
-        <div className="mb-4">
-          <label className="block text-gray-700 text-sm font-bold mb-2">
-            Name
-          </label>
+        <Field label="Name">
           <input
             type="text"
             name="name"
+            autoComplete="name"
             value={formData.name}
             onChange={handleChange}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-primary-500"
+            className="form-input"
             required
           />
-        </div>
+        </Field>
 
-        <div className="mb-4">
-          <label className="block text-gray-700 text-sm font-bold mb-2">
-            Email
-          </label>
+        <Field label="Email">
           <input
             type="email"
             name="email"
+            autoComplete="email"
             value={formData.email}
             onChange={handleChange}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-primary-500"
+            className="form-input"
             required
           />
-        </div>
+        </Field>
 
-        <div className="mb-4">
-          <label className="block text-gray-700 text-sm font-bold mb-2">
-            Password
-          </label>
+        <Field label="Password" hint="At least 6 characters, with an uppercase letter, a lowercase letter and a number">
           <input
             type="password"
             name="password"
+            autoComplete="new-password"
             value={formData.password}
             onChange={handleChange}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-primary-500"
+            className="form-input"
             required
           />
-          <p className="text-xs text-gray-500 mt-1">
-            Must be at least 6 characters with uppercase, lowercase, and number
-          </p>
-        </div>
+        </Field>
 
-        <div className="mb-6">
-          <label className="block text-gray-700 text-sm font-bold mb-2">
-            Confirm Password
-          </label>
+        <Field label="Password again">
           <input
             type="password"
             name="confirmPassword"
+            autoComplete="new-password"
             value={formData.confirmPassword}
             onChange={handleChange}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-primary-500"
+            className="form-input"
             required
           />
-        </div>
+        </Field>
 
-        <button
-          type="submit"
-          disabled={loading}
-          className="w-full bg-primary-600 text-white py-2 px-4 rounded-lg hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {loading ? 'Creating Account...' : 'Register'}
+        <button type="submit" disabled={loading} className="btn-primary w-full">
+          {loading ? 'Creating account…' : 'Create account'}
         </button>
       </form>
 
-      <div className="mt-6 text-center">
-        <p className="text-gray-600">
-          Already have an account?{' '}
-          <Link href="/login" className="text-primary-600 hover:text-primary-700">
-            Login here
-          </Link>
-        </p>
-      </div>
-    </div>
+      <p className="mt-6">
+        Already have an account? <Link href="/login" className="link">Log in</Link>
+      </p>
+    </AuthLayout>
   );
 };
 
-export default Register; 
+export default Register;

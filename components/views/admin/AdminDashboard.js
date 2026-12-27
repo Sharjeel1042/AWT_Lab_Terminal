@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import axios from '@/lib/axios';
+import EmptyState from '@/components/EmptyState';
 import Spinner from '@/components/Spinner';
 import { formatPrice, getStatusColor } from '@/lib/format';
 
@@ -31,206 +33,118 @@ const AdminDashboard = () => {
 
   if (!dashboardData) {
     return (
-      <div className="text-center py-20">
-        <h2 className="text-2xl font-bold text-gray-800 mb-4">Failed to load dashboard</h2>
-        <button 
-          onClick={fetchDashboardData}
-          className="btn-primary"
-        >
-          Retry
-        </button>
-      </div>
+      <EmptyState title="The dashboard did not load" text="Check your connection, then try again.">
+        <button onClick={fetchDashboardData} className="btn-primary">Try again</button>
+      </EmptyState>
     );
   }
 
   const { overview, charts, tables } = dashboardData;
 
+  const figures = [
+    ['Revenue this month', formatPrice(overview.currentMonthRevenue)],
+    ['Orders this month', overview.currentMonthOrders],
+    ['Average order', formatPrice(overview.averageOrderValue)],
+    ['Orders ever', overview.totalOrders],
+    ['Customers', overview.totalUsers],
+    ['Active products', overview.totalProducts],
+  ];
+
   return (
-    <div className="space-y-6">
-      <h1 className="text-3xl font-bold text-gray-800">Admin Dashboard</h1>
-      
-      {/* Overview Cards */}
-      <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <div className="card">
-          <div className="card-body text-center">
-            <div className="text-3xl font-bold text-blue-600 mb-2">
-              {overview.totalUsers}
+    <div className="gutter space-y-14 pt-8">
+      <div>
+        <h1>Dashboard</h1>
+        <dl className="mt-6 grid grid-cols-2 gap-px border border-line bg-line md:grid-cols-3 xl:grid-cols-6">
+          {figures.map(([label, value]) => (
+            <div key={label} className="bg-white p-5">
+              <dt className="text-[13px] text-mute">{label}</dt>
+              <dd className="mt-2 text-xl font-medium tabular-nums">{value}</dd>
             </div>
-            <div className="text-gray-600">Total Customers</div>
-          </div>
-        </div>
-        
-        <div className="card">
-          <div className="card-body text-center">
-            <div className="text-3xl font-bold text-green-600 mb-2">
-              {overview.totalProducts}
-            </div>
-            <div className="text-gray-600">Active Products</div>
-          </div>
-        </div>
-        
-        <div className="card">
-          <div className="card-body text-center">
-            <div className="text-3xl font-bold text-purple-600 mb-2">
-              {overview.totalOrders}
-            </div>
-            <div className="text-gray-600">Total Orders</div>
-          </div>
-        </div>
-        
-        <div className="card">
-          <div className="card-body text-center">
-            <div className="text-3xl font-bold text-yellow-600 mb-2">
-              {formatPrice(overview.currentMonthRevenue)}
-            </div>
-            <div className="text-gray-600">This Month Revenue</div>
-          </div>
-        </div>
+          ))}
+        </dl>
       </div>
 
-      {/* Current Month Stats */}
-      <div className="grid md:grid-cols-2 gap-6">
-        <div className="card">
-          <div className="card-header">
-            <h3 className="text-lg font-semibold">This Month</h3>
-          </div>
-          <div className="card-body">
-            <div className="space-y-3">
-              <div className="flex justify-between">
-                <span>Orders</span>
-                <span className="font-semibold">{overview.currentMonthOrders}</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Revenue</span>
-                <span className="font-semibold">{formatPrice(overview.currentMonthRevenue)}</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Avg Order Value</span>
-                <span className="font-semibold">{formatPrice(overview.averageOrderValue)}</span>
-              </div>
-            </div>
-          </div>
-        </div>
+      <div className="grid gap-x-14 gap-y-14 lg:grid-cols-2">
+        <section>
+          <h2>Recent orders</h2>
+          <ul className="mt-4 border-t border-ink">
+            {tables.recentOrders.map((order) => (
+              <li key={order._id} className="flex items-center justify-between gap-4 border-b border-line py-3">
+                <div className="min-w-0">
+                  <Link href={`/orders/${order._id}`} className="font-medium break-all hover:underline">#{order.orderNumber}</Link>
+                  <p className="text-sm text-mute">{order.userId?.name}</p>
+                </div>
+                <div className="shrink-0 text-right">
+                  <p className="font-medium">{formatPrice(order.totalAmount)}</p>
+                  <span className={`status ${getStatusColor(order.status)}`}>{order.status}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
 
-        {/* Order Status Distribution */}
-        <div className="card">
-          <div className="card-header">
-            <h3 className="text-lg font-semibold">Order Status</h3>
-          </div>
-          <div className="card-body">
-            <div className="space-y-3">
+        <div className="space-y-14">
+          <section>
+            <h2>Orders by status</h2>
+            <ul className="mt-4 border-t border-ink">
               {charts.orderStatusStats.map((stat) => (
-                <div key={stat.status} className="flex justify-between items-center">
-                  <span className="capitalize">{stat.status}</span>
-                  <div className="flex items-center space-x-2">
-                    <span className="font-semibold">{stat.count}</span>
-                    <span className="text-sm text-gray-500">({formatPrice(stat.totalValue)})</span>
-                  </div>
-                </div>
+                <li key={stat.status} className="flex items-center gap-4 border-b border-line py-3">
+                  <span className={`status ${getStatusColor(stat.status)}`}>{stat.status}</span>
+                  <span className="ml-auto font-medium tabular-nums">{stat.count}</span>
+                  <span className="w-28 text-right tabular-nums text-mute">{formatPrice(stat.totalValue)}</span>
+                </li>
               ))}
-            </div>
-          </div>
-        </div>
-      </div>
+            </ul>
+          </section>
 
-      {/* Best Selling Products */}
-      <div className="card">
-        <div className="card-header">
-          <h3 className="text-lg font-semibold">Best Selling Products</h3>
-        </div>
-        <div className="card-body">
-          <div className="overflow-x-auto">
-            <table className="min-w-full">
-              <thead>
-                <tr className="border-b">
-                  <th className="text-left py-2">Product</th>
-                  <th className="text-left py-2">Category</th>
-                  <th className="text-left py-2">Price</th>
-                  <th className="text-left py-2">Total Sold</th>
-                  <th className="text-left py-2">Stock</th>
-                </tr>
-              </thead>
-              <tbody>
-                {charts.bestSellingProducts.map((product) => (
-                  <tr key={product._id} className="border-b">
-                    <td className="py-2">{product.name}</td>
-                    <td className="py-2">{product.category}</td>
-                    <td className="py-2">{formatPrice(product.price)}</td>
-                    <td className="py-2">{product.totalSold}</td>
-                    <td className="py-2">
-                      <span className={`px-2 py-1 rounded text-sm ${
-                        product.stock > 10 ? 'bg-green-100 text-green-800' : 
-                        product.stock > 0 ? 'bg-yellow-100 text-yellow-800' : 
-                        'bg-red-100 text-red-800'
-                      }`}>
-                        {product.stock}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      {/* Recent Orders and Low Stock */}
-      <div className="grid lg:grid-cols-2 gap-6">
-        {/* Recent Orders */}
-        <div className="card">
-          <div className="card-header">
-            <h3 className="text-lg font-semibold">Recent Orders</h3>
-          </div>
-          <div className="card-body">
-            <div className="space-y-3">
-              {tables.recentOrders.map((order) => (
-                <div key={order._id} className="flex justify-between items-center border-b pb-2">
-                  <div>
-                    <div className="font-medium">#{order.orderNumber}</div>
-                    <div className="text-sm text-gray-500">{order.userId?.name}</div>
-                  </div>
-                  <div className="text-right">
-                    <div className="font-semibold">{formatPrice(order.totalAmount)}</div>
-                    <div className={`text-xs px-2 py-1 rounded ${getStatusColor(order.status)}`}>
-                      {order.status}
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* Low Stock Products */}
-        <div className="card">
-          <div className="card-header">
-            <h3 className="text-lg font-semibold">Low Stock Alert</h3>
-          </div>
-          <div className="card-body">
-            <div className="space-y-3">
+          <section>
+            <h2>Running low</h2>
+            <ul className="mt-4 border-t border-ink">
               {tables.lowStockProducts.length === 0 && (
-                <p className="text-gray-500">All products are well stocked</p>
+                <li className="py-3 text-mute">Everything is well stocked.</li>
               )}
               {tables.lowStockProducts.map((product) => (
-                <div key={product._id} className="flex justify-between items-center border-b pb-2">
-                  <div>
-                    <div className="font-medium">{product.name}</div>
-                    <div className="text-sm text-gray-500">{product.category}</div>
-                  </div>
-                  <div className="text-right">
-                    <div className="font-semibold">{formatPrice(product.price)}</div>
-                    <div className="text-sm text-red-600">
-                      {product.stock > 0 ? `Only ${product.stock} left` : 'Out of stock'}
-                    </div>
-                  </div>
-                </div>
+                <li key={product._id} className="flex justify-between gap-4 border-b border-line py-3">
+                  <span className="font-medium">{product.name}</span>
+                  <span className="shrink-0 font-medium text-alert">
+                    {product.stock > 0 ? `Only ${product.stock} left` : 'Out of stock'}
+                  </span>
+                </li>
               ))}
-            </div>
-          </div>
+            </ul>
+          </section>
         </div>
       </div>
+
+      <section>
+        <h2>Best sellers</h2>
+        <div className="mt-4 overflow-x-auto">
+          <table className="table-plain">
+            <thead>
+              <tr>
+                <th>Product</th>
+                <th>Category</th>
+                <th>Price</th>
+                <th>Sold</th>
+                <th>Stock</th>
+              </tr>
+            </thead>
+            <tbody>
+              {charts.bestSellingProducts.map((product) => (
+                <tr key={product._id}>
+                  <td className="font-medium">{product.name}</td>
+                  <td>{product.category}</td>
+                  <td className="tabular-nums">{formatPrice(product.price)}</td>
+                  <td className="tabular-nums">{product.totalSold}</td>
+                  <td className={`tabular-nums ${product.stock <= 10 ? 'font-medium text-alert' : ''}`}>{product.stock}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
     </div>
   );
 };
 
-export default AdminDashboard; 
+export default AdminDashboard;

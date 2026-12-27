@@ -201,4 +201,11 @@ npm install
 
 ## 📄 License
 
-This project is licensed under the MIT License - see the LICENSE file for details. 
+This project is licensed under the MIT License - see the LICENSE file for details.
+
+## Photos
+
+The demo photos in `public/` were resized and cropped to one portrait format. They come from
+[Unsplash](https://unsplash.com/license) (free licence) and rawpixel (yoga mat, CC0). The two book covers
+are plain artwork made for this project, not the published covers. New product photos look best as
+portrait (5:7) pictures on a plain light background.

@@ -1,12 +1,18 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCart } from '@/context/CartContext';
 import { useAuth } from '@/context/AuthContext';
 import axios from '@/lib/axios';
+import Breadcrumbs from '@/components/Breadcrumbs';
+import EmptyState from '@/components/EmptyState';
+import Field from '@/components/Field';
+import ProductImage from '@/components/ProductImage';
 import Spinner from '@/components/Spinner';
-import { PLACEHOLDER_IMAGE, formatPrice, getErrorMessage } from '@/lib/format';
+import { notify } from '@/lib/notify';
+import { formatPrice, getErrorMessage } from '@/lib/format';
 import { POSTAL_CODES } from '@/lib/postalCodes';
 
 const Checkout = () => {
@@ -75,7 +81,7 @@ const Checkout = () => {
         // Clear cart and redirect to order confirmation
         setOrderPlaced(true);
         await clearCart();
-        alert(`Order ${response.data.order.orderNumber} placed successfully!`);
+        notify(`Order ${response.data.order.orderNumber} placed`);
         router.push(`/orders/${response.data.order.id}`);
       } else {
         throw new Error('Invalid response from server');
@@ -93,10 +99,9 @@ const Checkout = () => {
 
   if (!loaded && cartError) {
     return (
-      <div className="text-center py-20">
-        <p className="text-red-600 mb-4">{cartError}</p>
-        <button onClick={loadCart} className="btn-primary">Try Again</button>
-      </div>
+      <EmptyState title="Your bag did not load" text={cartError}>
+        <button onClick={loadCart} className="btn-primary">Try again</button>
+      </EmptyState>
     );
   }
 
@@ -106,209 +111,148 @@ const Checkout = () => {
 
   if (cart.items.length === 0) {
     return (
-      <div className="text-center py-20">
-        <h2 className="text-2xl font-bold text-gray-800 mb-4">No items in cart</h2>
-        <p className="text-gray-600 mb-6">Add some items to your cart before checkout</p>
-        <button 
-          onClick={() => router.push('/products')}
-          className="btn-primary"
-        >
-          Browse Products
-        </button>
-      </div>
+      <EmptyState title="Nothing to check out" text="Add something to your bag first.">
+        <Link href="/products" className="btn-primary">Browse products</Link>
+      </EmptyState>
     );
   }
 
+  const address = formData.shippingAddress;
+  const postalCode = POSTAL_CODES[address.country];
+
   return (
-    <div className="max-w-4xl mx-auto">
-      <h1 className="text-3xl font-bold text-gray-800 mb-8">Checkout</h1>
-      
-      <div className="grid lg:grid-cols-2 gap-8">
-        {/* Checkout Form */}
-        <div>
-          <form onSubmit={handleSubmit} className="space-y-6">
-            {/* Shipping Address */}
-            <div className="card">
-              <div className="card-header">
-                <h3 className="text-lg font-semibold">Shipping Address</h3>
-              </div>
-              <div className="card-body space-y-4">
-                <div>
-                  <label className="form-label">Street Address</label>
+    <div className="gutter pt-6">
+      <Breadcrumbs trail={[['Bag', '/cart'], ['Checkout']]} />
+      <h1 className="mt-1.5">Checkout</h1>
+
+      <div className="mt-8 grid items-start gap-10 lg:grid-cols-[1fr_400px] lg:gap-16">
+        <form onSubmit={handleSubmit} className="space-y-10">
+          <section>
+            <h2>Shipping address</h2>
+            <div className="mt-5 grid grid-cols-2 gap-4">
+              <Field label="Street address" className="col-span-2">
+                <input
+                  type="text"
+                  name="address.street"
+                  autoComplete="street-address"
+                  value={address.street}
+                  onChange={handleInputChange}
+                  className="form-input"
+                  minLength={5}
+                  maxLength={100}
+                  required
+                />
+              </Field>
+              <Field label="City">
+                <input
+                  type="text"
+                  name="address.city"
+                  autoComplete="address-level2"
+                  value={address.city}
+                  onChange={handleInputChange}
+                  className="form-input"
+                  minLength={2}
+                  maxLength={50}
+                  required
+                />
+              </Field>
+              <Field label="State or province">
+                <input
+                  type="text"
+                  name="address.state"
+                  autoComplete="address-level1"
+                  value={address.state}
+                  onChange={handleInputChange}
+                  className="form-input"
+                  minLength={2}
+                  maxLength={50}
+                  required
+                />
+              </Field>
+              <Field label="Postal code">
+                <input
+                  type="text"
+                  name="address.zipCode"
+                  autoComplete="postal-code"
+                  value={address.zipCode}
+                  onChange={handleInputChange}
+                  className="form-input"
+                  pattern={postalCode.pattern}
+                  placeholder={postalCode.example}
+                  title={`For example ${postalCode.example}`}
+                  required
+                />
+              </Field>
+              <Field label="Country">
+                <select name="address.country" value={address.country} onChange={handleInputChange} className="form-input">
+                  <option value="USA">United States</option>
+                  <option value="Canada">Canada</option>
+                  <option value="Mexico">Mexico</option>
+                </select>
+              </Field>
+            </div>
+          </section>
+
+          <fieldset>
+            <legend className="text-[15px] font-bold uppercase tracking-[0.03em]">Payment method</legend>
+            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+              {[
+                { value: 'credit_card', label: 'Credit card' },
+                { value: 'debit_card', label: 'Debit card' },
+                { value: 'paypal', label: 'PayPal' },
+                { value: 'cash_on_delivery', label: 'Cash on delivery' }
+              ].map((method) => (
+                <label
+                  key={method.value}
+                  className="flex cursor-pointer items-center gap-3 border border-[#8C8C8C] px-4 py-3 hover:border-ink has-[:checked]:border-ink has-[:checked]:outline has-[:checked]:outline-1 has-[:checked]:outline-ink"
+                >
                   <input
-                    type="text"
-                    name="address.street"
-                    value={formData.shippingAddress.street}
+                    type="radio"
+                    name="paymentMethod"
+                    value={method.value}
+                    checked={formData.paymentMethod === method.value}
                     onChange={handleInputChange}
-                    className="form-input"
-                    minLength={5}
-                    maxLength={100}
-                    required
+                    className="h-4 w-4 accent-ink"
                   />
-                </div>
-                
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="form-label">City</label>
-                    <input
-                      type="text"
-                      name="address.city"
-                      value={formData.shippingAddress.city}
-                      onChange={handleInputChange}
-                      className="form-input"
-                      minLength={2}
-                      maxLength={50}
-                      required
-                    />
-                  </div>
-                  <div>
-                    <label className="form-label">State</label>
-                    <input
-                      type="text"
-                      name="address.state"
-                      value={formData.shippingAddress.state}
-                      onChange={handleInputChange}
-                      className="form-input"
-                      minLength={2}
-                      maxLength={50}
-                      required
-                    />
-                  </div>
-                </div>
-                
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="form-label">ZIP / Postal Code</label>
-                    <input
-                      type="text"
-                      name="address.zipCode"
-                      value={formData.shippingAddress.zipCode}
-                      onChange={handleInputChange}
-                      className="form-input"
-                      pattern={POSTAL_CODES[formData.shippingAddress.country].pattern}
-                      placeholder={POSTAL_CODES[formData.shippingAddress.country].example}
-                      title={`For example ${POSTAL_CODES[formData.shippingAddress.country].example}`}
-                      required
-                    />
-                  </div>
-                  <div>
-                    <label className="form-label">Country</label>
-                    <select
-                      name="address.country"
-                      value={formData.shippingAddress.country}
-                      onChange={handleInputChange}
-                      className="form-input"
-                    >
-                      <option value="USA">United States</option>
-                      <option value="Canada">Canada</option>
-                      <option value="Mexico">Mexico</option>
-                    </select>
-                  </div>
-                </div>
-              </div>
+                  {method.label}
+                </label>
+              ))}
             </div>
+          </fieldset>
 
-            {/* Payment Method */}
-            <div className="card">
-              <div className="card-header">
-                <h3 className="text-lg font-semibold">Payment Method</h3>
-              </div>
-              <div className="card-body">
-                <div className="space-y-3">
-                  {[
-                    { value: 'credit_card', label: 'Credit Card' },
-                    { value: 'debit_card', label: 'Debit Card' },
-                    { value: 'paypal', label: 'PayPal' },
-                    { value: 'cash_on_delivery', label: 'Cash on Delivery' }
-                  ].map((method) => (
-                    <label key={method.value} className="flex items-center">
-                      <input
-                        type="radio"
-                        name="paymentMethod"
-                        value={method.value}
-                        checked={formData.paymentMethod === method.value}
-                        onChange={handleInputChange}
-                        className="mr-3"
-                      />
-                      {method.label}
-                    </label>
-                  ))}
+          {error && <div role="alert" className="alert-error">{error}</div>}
+
+          <button type="submit" disabled={loading} className="btn-primary w-full !py-4">
+            {loading ? 'Placing order…' : `Place order for ${formatPrice(cartTotal)}`}
+          </button>
+        </form>
+
+        <section className="bg-photo p-6 max-lg:order-first">
+          <h2>Your order</h2>
+          <ul className="mt-5 space-y-4">
+            {cart.items.map((item) => (
+              <li key={item.productId} className="flex items-center gap-4">
+                <ProductImage src={item.imageUrl} name={item.productName} category={item.category} className="aspect-[5/7] w-14 shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <p className="leading-snug">{item.productName}</p>
+                  <p className="text-sm text-mute">{item.quantity} × {formatPrice(item.price)}</p>
                 </div>
-              </div>
-            </div>
-
-            {error && (
-              <div className="alert alert-error">
-                {error}
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="btn-primary w-full"
-            >
-              {loading ? 'Placing Order...' : `Place Order - ${formatPrice(cartTotal)}`}
-            </button>
-          </form>
-        </div>
-
-        {/* Order Summary */}
-        <div>
-          <div className="card">
-            <div className="card-header">
-              <h3 className="text-lg font-semibold">Order Summary</h3>
-            </div>
-            <div className="card-body">
-              <div className="space-y-4">
-                {/* Items */}
-                {cart.items.map((item) => (
-                  <div key={item.productId} className="flex justify-between items-center">
-                    <div className="flex items-center space-x-3">
-                      <img 
-                        src={item.imageUrl || PLACEHOLDER_IMAGE} 
-                        alt={item.productName}
-                        className="w-12 h-12 object-cover rounded"
-                      />
-                      <div>
-                        <p className="font-medium">{item.productName}</p>
-                        <p className="text-sm text-gray-500">Qty: {item.quantity}</p>
-                      </div>
-                    </div>
-                    <span className="font-medium">{formatPrice(item.total)}</span>
-                  </div>
-                ))}
-                
-                <hr />
-                
-                <div className="space-y-2">
-                  <div className="flex justify-between">
-                    <span>Subtotal</span>
-                    <span>{formatPrice(cartTotal)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Shipping</span>
-                    <span className="text-green-600">Free</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Tax</span>
-                    <span>$0.00</span>
-                  </div>
-                </div>
-                
-                <hr />
-                
-                <div className="flex justify-between font-bold text-lg">
-                  <span>Total</span>
-                  <span>{formatPrice(cartTotal)}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+                <span>{formatPrice(item.total)}</span>
+              </li>
+            ))}
+          </ul>
+          <dl className="mt-5 space-y-2 border-t border-line pt-5">
+            <div className="flex justify-between"><dt>Shipping</dt><dd>Free</dd></div>
+            <div className="flex justify-between"><dt>Tax</dt><dd>$0.00</dd></div>
+          </dl>
+          <p className="mt-5 flex items-baseline justify-between">
+            <span className="font-bold">Total</span>
+            <span className="text-xl font-medium">{formatPrice(cartTotal)}</span>
+          </p>
+        </section>
       </div>
     </div>
   );
 };
 
-export default Checkout; 
+export default Checkout;

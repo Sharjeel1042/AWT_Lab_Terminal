@@ -18,7 +18,7 @@ const sampleProducts = [
     price: 999.99,
     category: 'Electronics',
     stock: 25,
-    imageUrl: 'https://placehold.co/300x300/EEE/31343C?text=iPhone+14+Pro',
+    imageUrl: '/products/iphone-14-pro.jpg',
     totalSold: 15
   },
   {
@@ -27,7 +27,7 @@ const sampleProducts = [
     price: 899.99,
     category: 'Electronics',
     stock: 30,
-    imageUrl: 'https://placehold.co/300x300/EEE/31343C?text=Galaxy+S23',
+    imageUrl: '/products/galaxy-s23.jpg',
     totalSold: 12
   },
   {
@@ -36,7 +36,7 @@ const sampleProducts = [
     price: 1199.99,
     category: 'Electronics',
     stock: 15,
-    imageUrl: 'https://placehold.co/300x300/EEE/31343C?text=MacBook+Air',
+    imageUrl: '/products/macbook-air.jpg',
     totalSold: 8
   },
   {
@@ -45,7 +45,7 @@ const sampleProducts = [
     price: 129.99,
     category: 'Clothing',
     stock: 50,
-    imageUrl: 'https://placehold.co/300x300/EEE/31343C?text=Nike+Air+Max',
+    imageUrl: '/products/nike-air-max.jpg',
     totalSold: 25
   },
   {
@@ -54,7 +54,7 @@ const sampleProducts = [
     price: 89.99,
     category: 'Clothing',
     stock: 40,
-    imageUrl: 'https://placehold.co/300x300/EEE/31343C?text=Levis+501',
+    imageUrl: '/products/levis-501.jpg',
     totalSold: 20
   },
   {
@@ -63,7 +63,7 @@ const sampleProducts = [
     price: 12.99,
     category: 'Books',
     stock: 100,
-    imageUrl: 'https://placehold.co/300x300/EEE/31343C?text=Great+Gatsby',
+    imageUrl: '/products/great-gatsby.jpg',
     totalSold: 35
   },
   {
@@ -72,7 +72,7 @@ const sampleProducts = [
     price: 39.99,
     category: 'Books',
     stock: 75,
-    imageUrl: 'https://placehold.co/300x300/EEE/31343C?text=Clean+Code',
+    imageUrl: '/products/clean-code.jpg',
     totalSold: 18
   },
   {
@@ -81,7 +81,7 @@ const sampleProducts = [
     price: 159.99,
     category: 'Home',
     stock: 20,
-    imageUrl: 'https://placehold.co/300x300/EEE/31343C?text=Coffee+Maker',
+    imageUrl: '/products/coffee-maker.jpg',
     totalSold: 22
   },
   {
@@ -90,7 +90,7 @@ const sampleProducts = [
     price: 49.99,
     category: 'Sports',
     stock: 60,
-    imageUrl: 'https://placehold.co/300x300/EEE/31343C?text=Yoga+Mat',
+    imageUrl: '/products/yoga-mat.jpg',
     totalSold: 30
   },
   {
@@ -99,7 +99,7 @@ const sampleProducts = [
     price: 199.99,
     category: 'Electronics',
     stock: 35,
-    imageUrl: 'https://placehold.co/300x300/EEE/31343C?text=Headphones',
+    imageUrl: '/products/wireless-headphones.jpg',
     totalSold: 28
   },
   {
@@ -108,7 +108,7 @@ const sampleProducts = [
     price: 249.99,
     category: 'Electronics',
     stock: 25,
-    imageUrl: 'https://placehold.co/300x300/EEE/31343C?text=Smart+Watch',
+    imageUrl: '/products/smart-watch.jpg',
     totalSold: 16
   },
   {
@@ -117,7 +117,7 @@ const sampleProducts = [
     price: 24.99,
     category: 'Clothing',
     stock: 80,
-    imageUrl: 'https://placehold.co/300x300/EEE/31343C?text=Cotton+Tshirt',
+    imageUrl: '/products/cotton-t-shirt.jpg',
     totalSold: 45
   }
 ];

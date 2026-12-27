@@ -210,11 +210,15 @@ productSchema.statics.getBestSelling = function(limit = 5) {
         category: 1,
         totalSold: 1,
         stock: 1,
-        imageUrl: 1
+        imageUrl: 1,
+        createdAt: 1
       }
     }
   ]);
 };
+
+// Photos that ship with the site, in public/products
+const SITE_PHOTO = /^\/products\/[\w-]+\.(jpg|jpeg|png|webp)$/;
 
 // Express Validator Rules for Product Input
 const productValidation = {
@@ -247,6 +251,7 @@ const productValidation = {
     
     body('imageUrl')
       .optional({ values: 'falsy' })
+      .if((value) => !SITE_PHOTO.test(value))
       .isURL()
       .withMessage('Image URL must be valid')
   ],
@@ -275,6 +280,7 @@ const productValidation = {
     
     body('imageUrl')
       .optional({ values: 'falsy' })
+      .if((value) => !SITE_PHOTO.test(value))
       .isURL()
       .withMessage('Image URL must be valid'),
     

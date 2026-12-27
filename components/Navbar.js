@@ -2,287 +2,146 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { useCart } from '@/context/CartContext';
+import { CATEGORIES, categoryHref } from '@/lib/categories';
+
+const ADMIN_LINKS = [
+  ['/admin', 'Dashboard'],
+  ['/admin/products', 'Products'],
+  ['/admin/orders', 'Orders'],
+  ['/admin/users', 'Users'],
+];
+
+// "Other" is reachable from the product page; it does not need a place up here
+const SHOP_LINKS = CATEGORIES.filter((category) => category !== 'Other').map((category) => [categoryHref(category), category]);
 
 const Navbar = () => {
-  const { user, logout } = useAuth();
+  const { user, loading, logout } = useAuth();
   const { cartItemCount } = useCart();
   const router = useRouter();
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+
+  const isAdmin = user?.role === 'admin';
+  const isCustomer = user && !isAdmin;
+  const inAdmin = isAdmin && pathname.startsWith('/admin');
+  const leftLinks = inAdmin ? ADMIN_LINKS : SHOP_LINKS;
+
+  const currentHref = pathname === '/products' ? categoryHref(searchParams.get('category')) : pathname;
+
+  const closeAll = () => {
+    setIsMenuOpen(false);
+    setIsSearchOpen(false);
+  };
 
   const handleLogout = () => {
+    closeAll();
     logout();
     router.push('/');
   };
 
-  const toggleMobileMenu = () => {
-    setIsMobileMenuOpen(!isMobileMenuOpen);
+  const handleSearch = (e) => {
+    e.preventDefault();
+    const term = new FormData(e.currentTarget).get('search').trim();
+    closeAll();
+    router.push(term ? `/products?search=${encodeURIComponent(term)}` : '/products');
   };
 
+  const linkClass = (href) =>
+    `caps border-b py-1.5 ${currentHref === href ? 'border-ink font-semibold' : 'border-transparent hover:border-ink'}`;
+
+  const bagLink = (
+    <Link href="/cart" onClick={closeAll} className={linkClass('/cart')}>Bag ({cartItemCount})</Link>
+  );
+
+  const menuLinks = [
+    ...(isAdmin ? ADMIN_LINKS.map(([href, label]) => [href, `Admin ${label.toLowerCase()}`]) : []),
+    ['/products', 'All products'],
+    ...SHOP_LINKS,
+    ...(isAdmin ? [] : [['/wishlist', 'Wishlist']]),
+    ...(isCustomer ? [['/orders', 'My orders']] : []),
+    ...(!user && !loading ? [['/login', 'Log in'], ['/register', 'Create account']] : []),
+  ];
+
   return (
-    <nav className="bg-white shadow-lg border-b">
-      <div className="container mx-auto px-4">
-        <div className="flex justify-between items-center py-4">
-          {/* Logo */}
-          <Link href="/" className="text-2xl font-bold text-primary-600">
-            Itwar Bazaar
-          </Link>
-
-          {/* Navigation Links - Desktop */}
-          <div className="hidden md:flex space-x-6">
-            <Link 
-              href="/" 
-              className="text-gray-700 hover:text-primary-600 transition-colors"
-            >
-              Home
-            </Link>
-            <Link 
-              href="/products" 
-              className="text-gray-700 hover:text-primary-600 transition-colors"
-            >
-              Products
-            </Link>
-            
-            {/* Admin Navigation */}
-            {user && user.role === 'admin' && (
-              <div className="relative group">
-                <button className="flex items-center space-x-1 text-gray-700 hover:text-primary-600 transition-colors">
-                  <span>Admin</span>
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                  </svg>
-                </button>
-                
-                <div className="absolute left-0 top-full w-48 bg-white rounded-md shadow-lg py-1 z-10 invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 transition-opacity">
-                  <Link 
-                    href="/admin" 
-                    className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
-                  >
-                    📊 Dashboard
-                  </Link>
-                  <Link 
-                    href="/admin/products" 
-                    className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
-                  >
-                    📦 Manage Products
-                  </Link>
-                  <Link 
-                    href="/admin/orders" 
-                    className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
-                  >
-                    🛒 Manage Orders
-                  </Link>
-                  <Link 
-                    href="/admin/users" 
-                    className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
-                  >
-                    👥 Manage Users
-                  </Link>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Right side - Desktop */}
-          <div className="hidden md:flex items-center space-x-4">
-            {user ? (
-              <>
-                {/* Cart - Only show for non-admin or customers */}
-                {(!user.role || user.role === 'customer') && (
-                  <Link 
-                    href="/cart" 
-                    aria-label="Cart"
-                    className="relative text-gray-700 hover:text-primary-600 transition-colors"
-                  >
-                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4m0 0L7 13m0 0l-1.5 6H19" />
-                    </svg>
-                    {cartItemCount > 0 && (
-                      <span className="absolute -top-2 -right-2 bg-red-500 text-white text-xs rounded-full h-5 w-5 flex items-center justify-center">
-                        {cartItemCount}
-                      </span>
-                    )}
-                  </Link>
-                )}
-
-                {/* User Menu */}
-                <div className="relative group">
-                  <button className="flex items-center space-x-2 text-gray-700 hover:text-primary-600 transition-colors">
-                    <span>Hello, {user.name}</span>
-                    {user.role === 'admin' && (
-                      <span className="bg-red-500 text-white text-xs px-2 py-1 rounded">ADMIN</span>
-                    )}
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                    </svg>
-                  </button>
-                  
-                  <div className="absolute right-0 top-full w-48 bg-white rounded-md shadow-lg py-1 z-10 invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 transition-opacity">
-                    {(!user.role || user.role === 'customer') && (
-                      <Link 
-                        href="/orders" 
-                        className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
-                      >
-                        My Orders
-                      </Link>
-                    )}
-                    <button 
-                      onClick={handleLogout}
-                      className="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
-                    >
-                      Logout
-                    </button>
-                  </div>
-                </div>
-              </>
-            ) : (
-              <>
-                <Link 
-                  href="/login" 
-                  className="text-gray-700 hover:text-primary-600 transition-colors"
-                >
-                  Login
-                </Link>
-                <Link 
-                  href="/register" 
-                  className="bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700 transition-colors"
-                >
-                  Register
-                </Link>
-              </>
-            )}
-          </div>
-
-          {/* Mobile menu button */}
-          <div className="md:hidden">
-            <button 
-              onClick={toggleMobileMenu}
-              aria-label="Toggle menu"
-              className="text-gray-700 hover:text-primary-600"
-            >
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path 
-                  strokeLinecap="round" 
-                  strokeLinejoin="round" 
-                  strokeWidth={2} 
-                  d={isMobileMenuOpen ? "M6 18L18 6M6 6l12 12" : "M4 6h16M4 12h16M4 18h16"}
-                />
-              </svg>
-            </button>
-          </div>
+    <header className="sticky top-0 z-40 bg-white">
+      <nav aria-label="Main" className="gutter grid h-[66px] grid-cols-[1fr_auto_1fr] items-center gap-4">
+        <div className="hidden items-center gap-5 lg:flex">
+          {leftLinks.map(([href, label]) => (
+            <Link key={href} href={href} onClick={closeAll} className={linkClass(href)}>{label}</Link>
+          ))}
         </div>
+        <button
+          onClick={() => setIsMenuOpen(!isMenuOpen)}
+          aria-expanded={isMenuOpen}
+          aria-controls="menu"
+          className="caps py-2 text-left lg:hidden"
+        >
+          {isMenuOpen ? 'Close' : 'Menu'}
+        </button>
 
-        {/* Mobile menu */}
-        {isMobileMenuOpen && (
-          <div className="md:hidden py-4 border-t">
-            <div className="flex flex-col space-y-4">
-              <Link 
-                href="/" 
-                className="text-gray-700 hover:text-primary-600 transition-colors"
-                onClick={() => setIsMobileMenuOpen(false)}
-              >
-                Home
-              </Link>
-              <Link 
-                href="/products" 
-                className="text-gray-700 hover:text-primary-600 transition-colors"
-                onClick={() => setIsMobileMenuOpen(false)}
-              >
-                Products
-              </Link>
-              
-              {user ? (
-                <>
-                  {(!user.role || user.role === 'customer') && (
-                    <Link 
-                      href="/cart" 
-                    aria-label="Cart"
-                      className="text-gray-700 hover:text-primary-600 transition-colors"
-                      onClick={() => setIsMobileMenuOpen(false)}
-                    >
-                      Cart ({cartItemCount})
-                    </Link>
-                  )}
-                  
-                  {(!user.role || user.role === 'customer') && (
-                    <Link 
-                      href="/orders" 
-                      className="text-gray-700 hover:text-primary-600 transition-colors"
-                      onClick={() => setIsMobileMenuOpen(false)}
-                    >
-                      My Orders
-                    </Link>
-                  )}
-                  
-                  {user.role === 'admin' && (
-                    <>
-                      <Link 
-                        href="/admin" 
-                        className="text-gray-700 hover:text-primary-600 transition-colors"
-                        onClick={() => setIsMobileMenuOpen(false)}
-                      >
-                        Admin Dashboard
-                      </Link>
-                      <Link 
-                        href="/admin/products" 
-                        className="text-gray-700 hover:text-primary-600 transition-colors"
-                        onClick={() => setIsMobileMenuOpen(false)}
-                      >
-                        Manage Products
-                      </Link>
-                      <Link 
-                        href="/admin/orders" 
-                        className="text-gray-700 hover:text-primary-600 transition-colors"
-                        onClick={() => setIsMobileMenuOpen(false)}
-                      >
-                        Manage Orders
-                      </Link>
-                      <Link 
-                        href="/admin/users" 
-                        className="text-gray-700 hover:text-primary-600 transition-colors"
-                        onClick={() => setIsMobileMenuOpen(false)}
-                      >
-                        Manage Users
-                      </Link>
-                    </>
-                  )}
-                  
-                  <button 
-                    onClick={() => {
-                      handleLogout();
-                      setIsMobileMenuOpen(false);
-                    }}
-                    className="text-left text-gray-700 hover:text-primary-600 transition-colors"
-                  >
-                    Logout
-                  </button>
-                </>
-              ) : (
-                <>
-                  <Link 
-                    href="/login" 
-                    className="text-gray-700 hover:text-primary-600 transition-colors"
-                    onClick={() => setIsMobileMenuOpen(false)}
-                  >
-                    Login
-                  </Link>
-                  <Link 
-                    href="/register" 
-                    className="bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700 transition-colors inline-block"
-                    onClick={() => setIsMobileMenuOpen(false)}
-                  >
-                    Register
-                  </Link>
-                </>
-              )}
+        <Link href="/" onClick={closeAll} className="whitespace-nowrap font-logo text-[21px] uppercase leading-none lg:text-[28px]">
+          Itwar Bazaar
+        </Link>
+
+        <div className="hidden items-center justify-end gap-6 lg:flex">
+          <button onClick={() => setIsSearchOpen(!isSearchOpen)} aria-expanded={isSearchOpen} className="caps border-b border-transparent py-1.5 hover:border-ink">
+            Search
+          </button>
+          {user ? (
+            <div className="group relative">
+              <button className="caps py-1.5">Account</button>
+              <div className="invisible absolute right-0 top-full min-w-56 border border-line bg-white py-3 group-focus-within:visible group-hover:visible">
+                <p className="truncate px-5 pb-2 text-mute">{user.name}</p>
+                {isCustomer && <Link href="/orders" className="caps block px-5 py-2 hover:bg-photo">My orders</Link>}
+                <button onClick={handleLogout} className="caps block w-full px-5 py-2 text-left hover:bg-photo">Log out</button>
+              </div>
             </div>
-          </div>
-        )}
-      </div>
-    </nav>
+          ) : !loading && (
+            <Link href="/login" onClick={closeAll} className={linkClass('/login')}>Log in</Link>
+          )}
+          {isAdmin ? (
+            <Link href={inAdmin ? '/' : '/admin'} className="caps border-b border-transparent py-1.5 hover:border-ink">
+              {inAdmin ? 'View shop' : 'Admin'}
+            </Link>
+          ) : (
+            <>
+              <Link href="/wishlist" onClick={closeAll} className={linkClass('/wishlist')}>Wishlist</Link>
+              {bagLink}
+            </>
+          )}
+        </div>
+        <div className="text-right lg:hidden">{!isAdmin && bagLink}</div>
+      </nav>
+
+      {isSearchOpen && (
+        <form onSubmit={handleSearch} role="search" className="gutter hidden gap-4 border-t border-line py-4 lg:flex">
+          <input autoFocus type="search" name="search" aria-label="Search products" placeholder="What are you looking for?" className="form-input" />
+          <button type="submit" className="btn-primary !py-0">Search</button>
+        </form>
+      )}
+
+      {isMenuOpen && (
+        <div id="menu" className="gutter absolute inset-x-0 top-full h-[calc(100dvh-66px)] overflow-y-auto border-t border-line bg-white pb-10 pt-5 lg:hidden">
+          <form onSubmit={handleSearch} role="search" className="mb-4">
+            <input type="search" name="search" aria-label="Search products" placeholder="Search products" className="form-input" />
+          </form>
+          {menuLinks.map(([href, label]) => (
+            <Link key={href} href={href} onClick={closeAll} className="block border-b border-line py-3.5 uppercase tracking-[0.05em]">
+              {label}
+            </Link>
+          ))}
+          {user && (
+            <button onClick={handleLogout} className="block w-full py-3.5 text-left uppercase tracking-[0.05em]">Log out</button>
+          )}
+        </div>
+      )}
+    </header>
   );
 };
 
-export default Navbar; 
+export default Navbar;

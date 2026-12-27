@@ -230,7 +230,7 @@ orderSchema.statics.getOrderStatusStats = function() {
 // Query optimization method
 orderSchema.statics.findUserOrders = function(userId, options = {}) {
   const query = this.find({ userId })
-    .populate('items.productId', 'name imageUrl')
+    .populate('items.productId', 'name imageUrl category')
     .sort({ createdAt: -1 });
 
   // For query optimization analysis:

@@ -1,7 +1,5 @@
 const Spinner = () => (
-  <div className="flex justify-center items-center py-40">
-    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
-  </div>
+  <p role="status" className="py-32 text-center text-mute">Loading…</p>
 );
 
 export default Spinner;

@@ -1,27 +1,48 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { useParams } from 'next/navigation';
 import axios from '@/lib/axios';
 import { useCart } from '@/context/CartContext';
 import { useAuth } from '@/context/AuthContext';
+import Breadcrumbs from '@/components/Breadcrumbs';
+import EmptyState from '@/components/EmptyState';
+import ProductImage from '@/components/ProductImage';
+import ProductTile from '@/components/ProductTile';
 import Spinner from '@/components/Spinner';
-import { PLACEHOLDER_IMAGE, formatPrice, getErrorMessage } from '@/lib/format';
+import WishlistButton from '@/components/WishlistButton';
+import { categoryHref } from '@/lib/categories';
+import useAddToCart from '@/lib/useAddToCart';
+import { formatPrice, getErrorMessage } from '@/lib/format';
 
 const ProductDetail = () => {
   const { id } = useParams();
-  const router = useRouter();
   const [product, setProduct] = useState(null);
+  const [related, setRelated] = useState([]);
   const [loading, setLoading] = useState(true);
   const [quantity, setQuantity] = useState(1);
   const [error, setError] = useState('');
 
-  const { addToCart, loading: cartLoading } = useCart();
+  const { loading: cartLoading } = useCart();
+  const addToCart = useAddToCart();
   const { user } = useAuth();
 
   useEffect(() => {
     fetchProduct();
   }, [id]);
+
+  // Other products from the same category; the page works without them
+  useEffect(() => {
+    if (!product) return;
+    let ignore = false;
+    axios.get('/api/products', { params: { category: product.category, limit: 6 } })
+      .then((response) => {
+        if (!ignore) setRelated(response.data.products.filter((item) => item._id !== product._id).slice(0, 5));
+      })
+      .catch(() => {});
+    return () => { ignore = true; };
+  }, [product]);
 
   const fetchProduct = async () => {
     try {
@@ -37,142 +58,86 @@ const ProductDetail = () => {
     }
   };
 
-  const handleAddToCart = async () => {
-    if (!user) {
-      alert('Please login to add items to cart');
-      router.push('/login');
-      return;
-    }
-    
-    const result = await addToCart(product._id, quantity);
-    alert(result.success ? `${quantity} × ${product.name} added to cart!` : result.error);
-  };
-
   if (loading) {
     return <Spinner />;
   }
 
   if (error || !product) {
     return (
-      <div className="text-center py-20">
-        <h1 className="text-4xl font-bold text-gray-800 mb-4">Product Unavailable</h1>
-        <p className="text-gray-600 mb-6">{error}</p>
-        <button 
-          onClick={() => router.push('/products')}
-          className="btn-primary"
-        >
-          Back to Products
-        </button>
-      </div>
+      <EmptyState title="Product unavailable" text={error}>
+        <Link href="/products" className="btn-primary">Browse products</Link>
+      </EmptyState>
     );
   }
 
   return (
-    <div className="max-w-6xl mx-auto">
-      <div className="grid md:grid-cols-2 gap-8">
-        {/* Product Image */}
-        <div>
-          <img 
-            src={product.imageUrl || PLACEHOLDER_IMAGE} 
-            alt={product.name}
-            className="w-full h-96 object-cover rounded-lg shadow-md"
-          />
-        </div>
+    <>
+      <div className="grid items-start lg:grid-cols-2">
+        <ProductImage
+          src={product.imageUrl}
+          name={product.name}
+          className="aspect-[5/6] w-full"
+        />
 
-        {/* Product Details */}
-        <div className="space-y-6">
-          <div>
-            <h1 className="text-3xl font-bold text-gray-800 mb-2">{product.name}</h1>
-            <div className="flex items-center space-x-4 mb-4">
-              <span className="text-3xl font-bold text-primary-600">
-                {formatPrice(product.price)}
-              </span>
-              <span className="bg-gray-100 text-gray-600 px-3 py-1 rounded-full">
-                {product.category}
-              </span>
-            </div>
+        <div className="px-4 pt-6 lg:px-14 lg:pt-10">
+          <Breadcrumbs trail={[[product.category, categoryHref(product.category)], [product.name]]} />
+          <div className="mt-6 flex items-start justify-between gap-6">
+            <h1>{product.name}</h1>
+            <WishlistButton product={product} className="-m-2 p-2" />
           </div>
+          <p className="mt-2 text-lg font-medium">{formatPrice(product.price)}</p>
+          <p className="mt-6 max-w-prose leading-relaxed">{product.description}</p>
 
-          <div>
-            <h3 className="text-lg font-semibold mb-2">Description</h3>
-            <p className="text-gray-600">{product.description}</p>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <span className="text-sm text-gray-500">Stock Available</span>
-              <p className="font-semibold">{product.stock} units</p>
-            </div>
-            {product.totalSold > 0 && (
-              <div>
-                <span className="text-sm text-gray-500">Total Sold</span>
-                <p className="font-semibold text-green-600">{product.totalSold} units</p>
-              </div>
-            )}
-          </div>
-
-          {product.stock > 0 && user?.role === 'admin' ? (
-            <button onClick={() => router.push('/products')} className="btn-secondary">
-              Back to Products
-            </button>
-          ) : product.stock > 0 ? (
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Quantity
-                </label>
-                <select
-                  value={quantity}
-                  onChange={(e) => setQuantity(parseInt(e.target.value))}
-                  className="form-input w-24"
-                >
-                  {[...Array(Math.min(10, product.stock))].map((_, i) => (
-                    <option key={i + 1} value={i + 1}>
-                      {i + 1}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="flex space-x-4">
-                <button
-                  onClick={handleAddToCart}
-                  disabled={cartLoading}
-                  className="btn-primary flex-1"
-                >
-                  Add to Cart
-                </button>
-                <button
-                  onClick={() => router.push('/products')}
-                  className="btn-secondary"
-                >
-                  Back to Products
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded">
-                This product is currently out of stock
-              </div>
-              <button
-                onClick={() => router.push('/products')}
-                className="btn-secondary w-full"
+          {product.stock > 0 && user?.role !== 'admin' && (
+            <div className="mt-8 flex gap-2">
+              <select
+                aria-label="Quantity"
+                value={quantity}
+                onChange={(e) => setQuantity(parseInt(e.target.value))}
+                className="form-input !h-auto !w-20"
               >
-                Back to Products
+                {[...Array(Math.min(10, product.stock))].map((_, i) => (
+                  <option key={i + 1} value={i + 1}>{i + 1}</option>
+                ))}
+              </select>
+              <button onClick={() => addToCart(product, quantity)} disabled={cartLoading} className="btn-primary flex-1 !py-4">
+                Add to bag
               </button>
             </div>
           )}
+          {product.stock === 0 && <p className="caps mt-8 bg-photo py-4 text-center">Sold out</p>}
 
           {!user && (
-            <div className="bg-yellow-50 border border-yellow-200 text-yellow-700 px-4 py-3 rounded">
-              <p>Please <button onClick={() => router.push('/login')} className="text-primary-600 underline">login</button> to add items to cart</p>
-            </div>
+            <p className="mt-3 text-[13px] text-mute">
+              <Link href="/login" className="link text-ink">Log in</Link> to add this to your bag.
+            </p>
           )}
+
+          <dl className="mt-10 max-w-prose border-t border-line text-sm">
+            {[
+              ['Availability', product.stock > 0 ? `${product.stock} in stock` : 'Sold out'],
+              ['Shipping', 'Free on every order'],
+              ...(product.totalSold > 0 ? [['Sold so far', product.totalSold]] : []),
+            ].map(([label, value]) => (
+              <div key={label} className="flex justify-between border-b border-line py-3.5">
+                <dt className="text-mute">{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
       </div>
-    </div>
+
+      {related.length > 0 && (
+        <section className="mt-16">
+          <h2 className="gutter mb-5 text-[22px]">More in {product.category}</h2>
+          <div className="product-grid">
+            {related.map((item) => <ProductTile key={item._id} product={item} />)}
+          </div>
+        </section>
+      )}
+    </>
   );
 };
 
-export default ProductDetail; 
+export default ProductDetail;

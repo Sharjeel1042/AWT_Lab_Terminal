@@ -1,9 +1,11 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import Link from 'next/link';
 import axios from '@/lib/axios';
 import Pagination from '@/components/Pagination';
 import Spinner from '@/components/Spinner';
+import { notify } from '@/lib/notify';
 import useDebouncedValue from '@/lib/useDebouncedValue';
 import { formatDate, formatLabel, formatPrice, getErrorMessage, getStatusColor } from '@/lib/format';
 
@@ -79,24 +81,38 @@ const AdminOrders = () => {
       await axios.patch(`/api/orders/${orderId}/status`, {
         status: newStatus
       });
-      alert('Order status updated successfully!');
+      notify(`Order is now ${newStatus}`);
       fetchOrders();
     } catch (error) {
       console.error('Error updating order status:', error);
-      alert(getErrorMessage(error, 'Failed to update order status'));
+      notify(getErrorMessage(error, 'The status could not be changed. Please try again.'), { error: true });
     }
   };
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-3xl font-bold text-gray-800">Order Management</h1>
+    <div className="gutter space-y-8 pt-8">
+      <h1>Orders</h1>
+
+      {/* How many orders are in each state */}
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 lg:grid-cols-5">
+        {statusOptions.map((status) => {
+          const stat = statusStats.find((s) => s.status === status);
+          return (
+            <div key={status} className="flex flex-col items-start gap-1">
+              <dt><span className={`status ${getStatusColor(status)}`}>{status}</span></dt>
+              <dd className="text-xl font-medium">{stat?.count || 0}</dd>
+              <dd className="text-sm text-mute">{formatPrice(stat?.totalValue)}</dd>
+            </div>
+          );
+        })}
+      </dl>
 
       {/* Filters */}
-      <div className="card">
-        <div className="card-body">
+      <div>
+        <div>
           <div className="grid md:grid-cols-2 lg:grid-cols-5 gap-4">
-            <div>
-              <label className="form-label">Search Orders</label>
+            <label className="block">
+              <span className="form-label">Search orders</span>
               <input
                 type="text"
                 name="search"
@@ -105,25 +121,25 @@ const AdminOrders = () => {
                 placeholder="Search by order number..."
                 className="form-input"
               />
-            </div>
-            <div>
-              <label className="form-label">Status</label>
+            </label>
+            <label className="block">
+              <span className="form-label">Status</span>
               <select
                 name="status"
                 value={filters.status}
                 onChange={handleFilterChange}
                 className="form-input"
               >
-                <option value="">All Statuses</option>
+                <option value="">All statuses</option>
                 {statusOptions.map(status => (
                   <option key={status} value={status}>
                     {status.charAt(0).toUpperCase() + status.slice(1)}
                   </option>
                 ))}
               </select>
-            </div>
-            <div>
-              <label className="form-label">Start Date</label>
+            </label>
+            <label className="block">
+              <span className="form-label">From date</span>
               <input
                 type="date"
                 name="startDate"
@@ -131,9 +147,9 @@ const AdminOrders = () => {
                 onChange={handleFilterChange}
                 className="form-input"
               />
-            </div>
-            <div>
-              <label className="form-label">End Date</label>
+            </label>
+            <label className="block">
+              <span className="form-label">To date</span>
               <input
                 type="date"
                 name="endDate"
@@ -141,13 +157,13 @@ const AdminOrders = () => {
                 onChange={handleFilterChange}
                 className="form-input"
               />
-            </div>
+            </label>
             <div className="flex items-end">
               <button
                 onClick={() => setFilters({ status: '', search: '', startDate: '', endDate: '', page: 1 })}
                 className="btn-secondary w-full"
               >
-                Clear Filters
+                Clear filters
               </button>
             </div>
           </div>
@@ -155,51 +171,52 @@ const AdminOrders = () => {
       </div>
 
       {/* Orders Table */}
-      <div className="card">
-        <div className="card-body">
-          {error && <div className="alert alert-error mb-4">{error}</div>}
+      <div>
+        <div>
+          {error && <div className="alert-error mb-4">{error}</div>}
           {loading ? <Spinner /> : (<>
           <div className="overflow-x-auto">
-            <table className="min-w-full">
+            <table className="table-plain">
               <thead>
-                <tr className="border-b">
-                  <th className="text-left py-3 px-2">Order #</th>
-                  <th className="text-left py-3 px-2">Customer</th>
-                  <th className="text-left py-3 px-2">Date</th>
-                  <th className="text-left py-3 px-2">Amount</th>
-                  <th className="text-left py-3 px-2">Status</th>
-                  <th className="text-left py-3 px-2">Items</th>
-                  <th className="text-left py-3 px-2">Actions</th>
+                <tr>
+                  <th>Order #</th>
+                  <th>Customer</th>
+                  <th>Date</th>
+                  <th>Amount</th>
+                  <th>Status</th>
+                  <th>Items</th>
+                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {orders.map((order) => (
-                  <tr key={order._id} className="border-b hover:bg-gray-50">
-                    <td className="py-3 px-2">
+                  <tr key={order._id} className="hover:bg-photo">
+                    <td>
                       <div className="font-medium">#{order.orderNumber}</div>
-                      <div className="text-xs text-gray-500">
+                      <div className="text-xs text-mute">
                         {order.transactionId}
                       </div>
                     </td>
-                    <td className="py-3 px-2">
+                    <td>
                       <div className="font-medium">{order.userId?.name || 'N/A'}</div>
-                      <div className="text-sm text-gray-500">{order.userId?.email || 'N/A'}</div>
+                      <div className="text-sm text-mute">{order.userId?.email || 'N/A'}</div>
                     </td>
-                    <td className="py-3 px-2">
+                    <td>
                       <div className="text-sm">{formatDate(order.createdAt)}</div>
                     </td>
-                    <td className="py-3 px-2">
+                    <td>
                       <div className="font-medium">{formatPrice(order.totalAmount)}</div>
-                      <div className="text-xs text-gray-500 capitalize">
+                      <div className="text-xs text-mute capitalize">
                         {formatLabel(order.paymentMethod)}
                       </div>
                     </td>
-                    <td className="py-3 px-2">
+                    <td>
                       <select
+                        aria-label={`Status of order ${order.orderNumber}`}
                         value={order.status}
                         onChange={(e) => updateOrderStatus(order._id, e.target.value)}
                         disabled={order.status === 'cancelled'}
-                        className={`text-sm px-2 py-1 rounded border-0 ${getStatusColor(order.status)}`}
+                        className={`rounded px-2 py-1.5 text-sm font-medium ${getStatusColor(order.status)}`}
                       >
                         {statusOptions.map(status => (
                           <option key={status} value={status}>
@@ -208,40 +225,16 @@ const AdminOrders = () => {
                         ))}
                       </select>
                     </td>
-                    <td className="py-3 px-2">
+                    <td>
                       <div className="text-sm">
                         {order.items.length} item{order.items.length !== 1 ? 's' : ''}
                       </div>
-                      <div className="text-xs text-gray-500">
+                      <div className="text-xs text-mute">
                         {((units) => `${units} unit${units !== 1 ? 's' : ''}`)(order.items.reduce((sum, item) => sum + item.quantity, 0))}
                       </div>
                     </td>
-                    <td className="py-3 px-2">
-                      <button
-                        onClick={() => {
-                          // Show order details
-                          const details = `
-Order #${order.orderNumber}
-Customer: ${order.userId?.name || 'N/A'} (${order.userId?.email || 'N/A'})
-Date: ${formatDate(order.createdAt)}
-Total: ${formatPrice(order.totalAmount)}
-Status: ${order.status}
-Payment: ${formatLabel(order.paymentMethod)}
-
-Items:
-${order.items.map(item => `- ${item.productName} x${item.quantity} = ${formatPrice(item.total)}`).join('\n')}
-
-Shipping Address:
-${order.shippingAddress.street}
-${order.shippingAddress.city}, ${order.shippingAddress.state} ${order.shippingAddress.zipCode}
-${order.shippingAddress.country}
-                          `.trim();
-                          alert(details);
-                        }}
-                        className="text-blue-600 hover:text-blue-800 text-sm"
-                      >
-                        View Details
-                      </button>
+                    <td>
+                      <Link href={`/orders/${order._id}`} className="link whitespace-nowrap">View details</Link>
                     </td>
                   </tr>
                 ))}
@@ -251,7 +244,7 @@ ${order.shippingAddress.country}
 
           {orders.length === 0 && (
             <div className="text-center py-8">
-              <p className="text-gray-500">No orders found</p>
+              <p className="text-mute">No orders found</p>
             </div>
           )}
 
@@ -262,33 +255,6 @@ ${order.shippingAddress.country}
           />
           </>)}
         </div>
-      </div>
-
-      {/* Order Statistics */}
-      <div className="grid md:grid-cols-2 lg:grid-cols-5 gap-6">
-        {statusOptions.map(status => {
-          const stat = statusStats.find((s) => s.status === status);
-
-          return (
-            <div key={status} className="card">
-              <div className="card-body text-center">
-                <div className={`text-2xl font-bold mb-2 ${
-                  status === 'delivered' ? 'text-green-600' :
-                  status === 'pending' ? 'text-yellow-600' :
-                  status === 'processing' ? 'text-blue-600' :
-                  status === 'shipped' ? 'text-purple-600' :
-                  'text-red-600'
-                }`}>
-                  {stat?.count || 0}
-                </div>
-                <div className="text-gray-600 capitalize">{status} Orders</div>
-                <div className="text-sm text-gray-500 mt-1">
-                  {formatPrice(stat?.totalValue)}
-                </div>
-              </div>
-            </div>
-          );
-        })}
       </div>
     </div>
   );

@@ -3,6 +3,8 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import AuthLayout from '@/components/AuthLayout';
+import Field from '@/components/Field';
 import { useAuth } from '@/context/AuthContext';
 
 const Login = () => {
@@ -48,68 +50,47 @@ const Login = () => {
   };
 
   return (
-    <div className="max-w-md mx-auto bg-white rounded-lg shadow-md p-6">
-      <h2 className="text-2xl font-bold text-center mb-6">Login</h2>
-      
-      {error && (
-        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded mb-4">
-          {error}
-        </div>
-      )}
+    <AuthLayout title="Log in">
+      <form onSubmit={handleSubmit} className="space-y-5">
+        {error && <div role="alert" className="alert-error">{error}</div>}
 
-      <form onSubmit={handleSubmit}>
-        <div className="mb-4">
-          <label className="block text-gray-700 text-sm font-bold mb-2">
-            Email
-          </label>
+        <Field label="Email">
           <input
             type="email"
             name="email"
+            autoComplete="email"
             value={formData.email}
             onChange={handleChange}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-primary-500"
+            className="form-input"
             required
           />
-        </div>
+        </Field>
 
-        <div className="mb-6">
-          <label className="block text-gray-700 text-sm font-bold mb-2">
-            Password
-          </label>
+        <Field label="Password">
           <input
             type="password"
             name="password"
+            autoComplete="current-password"
             value={formData.password}
             onChange={handleChange}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-primary-500"
+            className="form-input"
             required
           />
-        </div>
+        </Field>
 
-        <button
-          type="submit"
-          disabled={loading}
-          className="w-full bg-primary-600 text-white py-2 px-4 rounded-lg hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {loading ? 'Logging in...' : 'Login'}
+        <button type="submit" disabled={loading} className="btn-primary w-full">
+          {loading ? 'Logging in…' : 'Log in'}
         </button>
       </form>
 
-      <div className="mt-6 text-center">
-        <p className="text-gray-600">
-          Don't have an account?{' '}
-          <Link href="/register" className="text-primary-600 hover:text-primary-700">
-            Register here
-          </Link>
-        </p>
-      </div>
-
-      <div className="mt-4 p-4 bg-gray-50 rounded-lg">
-        <p className="text-sm text-gray-600 mb-2">Test Credentials:</p>
-        <p className="text-xs text-gray-500">Customer: john.doe@example.com / password123</p>
-      </div>
-    </div>
+      <p className="mt-6">
+        New here? <Link href="/register" className="link">Create an account</Link>
+      </p>
+      <p className="mt-10 border-t border-line pt-4 text-sm text-mute">
+        To try the shop, log in as john.doe@example.com with the password password123.
+      </p>
+    </AuthLayout>
   );
 };
 
-export default Login; 
+export default Login;

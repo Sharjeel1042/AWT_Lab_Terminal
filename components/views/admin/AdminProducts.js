@@ -2,10 +2,13 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import axios from '@/lib/axios';
+import Field from '@/components/Field';
 import Pagination from '@/components/Pagination';
+import ProductImage from '@/components/ProductImage';
 import Spinner from '@/components/Spinner';
+import { notify } from '@/lib/notify';
 import useDebouncedValue from '@/lib/useDebouncedValue';
-import { PLACEHOLDER_IMAGE, formatPrice, getErrorMessage } from '@/lib/format';
+import { formatPrice, getErrorMessage } from '@/lib/format';
 
 const AdminProducts = () => {
   const [products, setProducts] = useState([]);
@@ -82,7 +85,7 @@ const AdminProducts = () => {
       price: '',
       category: 'Electronics',
       stock: '',
-      imageUrl: PLACEHOLDER_IMAGE
+      imageUrl: ''
     });
     setEditingProduct(null);
   };
@@ -115,13 +118,13 @@ const AdminProducts = () => {
     try {
       // Validate required fields
       if (!formData.name || !formData.description || !formData.price || !formData.stock) {
-        alert('Please fill in all required fields');
+        notify('Please fill in all required fields', { error: true });
         return;
       }
 
       // Validate description length
       if (formData.description.trim().length < 10) {
-        alert('Description must be at least 10 characters long');
+        notify('Description must be at least 10 characters long', { error: true });
         return;
       }
 
@@ -135,12 +138,12 @@ const AdminProducts = () => {
 
       // Validate numeric values
       if (isNaN(productData.price) || productData.price < 0) {
-        alert('Please enter a valid price');
+        notify('Please enter a valid price', { error: true });
         return;
       }
 
       if (isNaN(productData.stock) || productData.stock < 0) {
-        alert('Please enter a valid stock quantity');
+        notify('Please enter a valid stock quantity', { error: true });
         return;
       }
 
@@ -148,10 +151,10 @@ const AdminProducts = () => {
         // Leave stock out unless it was edited, so sales made meanwhile are not overwritten
         if (productData.stock === editingProduct.stock) delete productData.stock;
         await axios.put(`/api/products/${editingProduct._id}`, productData);
-        alert('Product updated successfully!');
+        notify('Product updated');
       } else {
         await axios.post('/api/products', productData);
-        alert('Product created successfully!');
+        notify('Product created');
       }
 
       closeModal();
@@ -159,7 +162,7 @@ const AdminProducts = () => {
     } catch (error) {
       console.error('Error saving product:', error);
       
-      alert(getErrorMessage(error, 'Failed to save product'));
+      notify(getErrorMessage(error, 'Failed to save product'), { error: true });
     }
   };
 
@@ -170,11 +173,11 @@ const AdminProducts = () => {
 
     try {
       await axios.delete(`/api/products/${product._id}`);
-      alert('Product deleted successfully!');
+      notify('Product deleted');
       fetchProducts();
     } catch (error) {
       console.error('Error deleting product:', error);
-      alert(getErrorMessage(error, 'Failed to delete product'));
+      notify(getErrorMessage(error, 'Failed to delete product'), { error: true });
     }
   };
 
@@ -186,28 +189,28 @@ const AdminProducts = () => {
       fetchProducts();
     } catch (error) {
       console.error('Error updating stock:', error);
-      alert(getErrorMessage(error, 'Failed to update stock'));
+      notify(getErrorMessage(error, 'Failed to update stock'), { error: true });
     }
   };
 
   return (
-    <div className="space-y-6">
+    <div className="gutter space-y-8 pt-8">
       <div className="flex justify-between items-center">
-        <h1 className="text-3xl font-bold text-gray-800">Product Management</h1>
+        <h1>Products</h1>
         <button
           onClick={() => openModal()}
           className="btn-primary"
         >
-          Add New Product
+          Add product
         </button>
       </div>
 
       {/* Filters */}
-      <div className="card">
-        <div className="card-body">
+      <div>
+        <div>
           <div className="grid md:grid-cols-3 gap-4">
-            <div>
-              <label className="form-label">Search Products</label>
+            <label className="block">
+              <span className="form-label">Search products</span>
               <input
                 type="text"
                 name="search"
@@ -216,27 +219,27 @@ const AdminProducts = () => {
                 placeholder="Search by name or description..."
                 className="form-input"
               />
-            </div>
-            <div>
-              <label className="form-label">Category</label>
+            </label>
+            <label className="block">
+              <span className="form-label">Category</span>
               <select
                 name="category"
                 value={filters.category}
                 onChange={handleFilterChange}
                 className="form-input"
               >
-                <option value="">All Categories</option>
+                <option value="">All categories</option>
                 {categories.map(cat => (
                   <option key={cat} value={cat}>{cat}</option>
                 ))}
               </select>
-            </div>
+            </label>
             <div className="flex items-end">
               <button
                 onClick={() => setFilters({ search: '', category: '', page: 1 })}
                 className="btn-secondary"
               >
-                Clear Filters
+                Clear filters
               </button>
             </div>
           </div>
@@ -244,93 +247,82 @@ const AdminProducts = () => {
       </div>
 
       {/* Products Table */}
-      <div className="card">
-        <div className="card-body">
-          {error && <div className="alert alert-error mb-4">{error}</div>}
+      <div>
+        <div>
+          {error && <div className="alert-error mb-4">{error}</div>}
           {loading ? <Spinner /> : (<>
           <div className="overflow-x-auto">
-            <table className="min-w-full">
+            <table className="table-plain">
               <thead>
-                <tr className="border-b">
-                  <th className="text-left py-3 px-2">Image</th>
-                  <th className="text-left py-3 px-2">Name</th>
-                  <th className="text-left py-3 px-2">Category</th>
-                  <th className="text-left py-3 px-2">Price</th>
-                  <th className="text-left py-3 px-2">Stock</th>
-                  <th className="text-left py-3 px-2">Status</th>
-                  <th className="text-left py-3 px-2">Actions</th>
+                <tr>
+                  <th>Image</th>
+                  <th>Name</th>
+                  <th>Category</th>
+                  <th>Price</th>
+                  <th>Stock</th>
+                  <th>Status</th>
+                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {products.map((product) => (
-                  <tr key={product._id} className="border-b hover:bg-gray-50">
-                    <td className="py-3 px-2">
-                      <img
-                        src={product.imageUrl || PLACEHOLDER_IMAGE}
-                        alt={product.name}
-                        className="w-12 h-12 object-cover rounded"
-                        onError={(e) => {
-                          e.target.onerror = null;
-                          e.target.src = PLACEHOLDER_IMAGE;
-                        }}
+                  <tr key={product._id} className="hover:bg-photo">
+                    <td>
+                      <ProductImage
+                        src={product.imageUrl}
+                        name={product.name}
+                        category={product.category}
+                        className="aspect-[5/7] w-12"
                       />
                     </td>
-                    <td className="py-3 px-2">
+                    <td>
                       <div>
                         <div className="font-medium">{product.name}</div>
-                        <div className="text-sm text-gray-500 max-w-xs truncate">
+                        <div className="text-sm text-mute max-w-xs truncate">
                           {product.description}
                         </div>
                       </div>
                     </td>
-                    <td className="py-3 px-2">
-                      <span className="bg-gray-100 text-gray-800 px-2 py-1 rounded text-sm">
-                        {product.category}
-                      </span>
+                    <td>
+                      {product.category}
                     </td>
-                    <td className="py-3 px-2 font-medium">{formatPrice(product.price)}</td>
-                    <td className="py-3 px-2">
-                      <div className="flex items-center space-x-2">
+                    <td className="font-medium">{formatPrice(product.price)}</td>
+                    <td>
+                      <div className="flex items-center gap-1">
                         <button
                           onClick={() => handleStockUpdate(product._id, -1)}
-                          className="w-6 h-6 bg-red-100 text-red-600 rounded-full flex items-center justify-center text-sm hover:bg-red-200"
+                          aria-label={`One less ${product.name} in stock`}
+                          className="h-9 w-9 text-lg font-medium enabled:hover:bg-photo disabled:opacity-30"
                           disabled={product.stock <= 0}
                         >
-                          -
+                          −
                         </button>
-                        <span className={`px-2 py-1 rounded text-sm font-medium ${
-                          product.stock > 10 ? 'bg-green-100 text-green-800' : 
-                          product.stock > 0 ? 'bg-yellow-100 text-yellow-800' : 
-                          'bg-red-100 text-red-800'
-                        }`}>
+                        <span className={`min-w-8 text-center font-medium tabular-nums ${product.stock <= 10 ? 'text-alert' : ''}`}>
                           {product.stock}
                         </span>
                         <button
                           onClick={() => handleStockUpdate(product._id, 1)}
-                          className="w-6 h-6 bg-green-100 text-green-600 rounded-full flex items-center justify-center text-sm hover:bg-green-200"
+                          aria-label={`One more ${product.name} in stock`}
+                          className="h-9 w-9 text-lg font-medium hover:bg-photo"
                         >
                           +
                         </button>
                       </div>
                     </td>
-                    <td className="py-3 px-2">
-                      <span className={`px-2 py-1 rounded text-sm ${
-                        product.isActive ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
-                      }`}>
-                        {product.isActive ? 'Active' : 'Inactive'}
-                      </span>
+                    <td>
+                      {product.isActive ? 'Active' : 'Inactive'}
                     </td>
-                    <td className="py-3 px-2">
-                      <div className="flex space-x-2">
+                    <td>
+                      <div className="flex gap-4">
                         <button
                           onClick={() => openModal(product)}
-                          className="text-blue-600 hover:text-blue-800 text-sm"
+                          className="link"
                         >
                           Edit
                         </button>
                         <button
                           onClick={() => handleDelete(product)}
-                          className="text-red-600 hover:text-red-800 text-sm"
+                          className="link text-alert hover:!text-ink"
                         >
                           Delete
                         </button>
@@ -343,7 +335,7 @@ const AdminProducts = () => {
           </div>
 
           {products.length === 0 && (
-            <p className="text-center text-gray-500 py-8">No products found</p>
+            <p className="text-center text-mute py-8">No products found</p>
           )}
 
           <Pagination
@@ -355,130 +347,88 @@ const AdminProducts = () => {
         </div>
       </div>
 
-      {/* Product Form Modal */}
+      {/* Product form */}
       {showModal && (
-        <div className="fixed inset-0 !mt-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg w-full max-w-2xl max-h-full overflow-y-auto">
-            <div className="p-6">
-              <h2 className="text-2xl font-bold mb-4">
-                {editingProduct ? 'Edit Product' : 'Add New Product'}
-              </h2>
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">Name</label>
-                  <input
-                    type="text"
-                    name="name"
-                    value={formData.name}
-                    onChange={handleInputChange}
-                    className="form-input mt-1"
-                    required
-                    minLength="2"
-                    maxLength="100"
-                    pattern="[^<>]+"
-                  />
-                  <p className="mt-1 text-sm text-gray-500">2-100 characters, without &lt; or &gt;</p>
-                </div>
-
-                <div className="mb-4">
-                  <label className="block text-gray-700 text-sm font-bold mb-2">
-                    Description *
-                  </label>
-                  <textarea
-                    name="description"
-                    value={formData.description}
-                    onChange={handleInputChange}
-                    className="form-input"
-                    rows="4"
-                    required
-                    minLength="10"
-                    maxLength="1000"
-                  ></textarea>
-                  <p className="text-sm text-gray-500 mt-1">
-                    {formData.description.length}/1000 characters (minimum 10)
-                  </p>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">Price</label>
-                  <input
-                    type="number"
-                    name="price"
-                    value={formData.price}
-                    onChange={handleInputChange}
-                    className="form-input mt-1"
-                    required
-                    min="0"
-                    max="999999"
-                    step="0.01"
-                  />
-                  <p className="mt-1 text-sm text-gray-500">Must be between 0 and 999,999</p>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">Category</label>
-                  <select
-                    name="category"
-                    value={formData.category}
-                    onChange={handleInputChange}
-                    className="form-input mt-1"
-                    required
-                  >
-                    <option value="">Select a category</option>
-                    <option value="Electronics">Electronics</option>
-                    <option value="Clothing">Clothing</option>
-                    <option value="Books">Books</option>
-                    <option value="Home">Home</option>
-                    <option value="Sports">Sports</option>
-                    <option value="Other">Other</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">Stock</label>
-                  <input
-                    type="number"
-                    name="stock"
-                    value={formData.stock}
-                    onChange={handleInputChange}
-                    className="form-input mt-1"
-                    required
-                    min="0"
-                    step="1"
-                  />
-                  <p className="mt-1 text-sm text-gray-500">Must be a non-negative whole number</p>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">Image URL</label>
-                  <input
-                    type="url"
-                    name="imageUrl"
-                    value={formData.imageUrl}
-                    onChange={handleInputChange}
-                    className="form-input mt-1"
-                    placeholder="https://example.com/image.jpg"
-                  />
-                  <p className="mt-1 text-sm text-gray-500">Optional. Must be a valid URL</p>
-                </div>
-
-                <div className="flex justify-end space-x-3 mt-6">
-                  <button
-                    type="button"
-                    onClick={closeModal}
-                    className="px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500"
-                  >
-                    {editingProduct ? 'Update Product' : 'Add Product'}
-                  </button>
-                </div>
-              </form>
-            </div>
+        <div onKeyDown={(e) => e.key === 'Escape' && closeModal()} className="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div role="dialog" aria-modal="true" aria-labelledby="product-form-title" className="max-h-full w-full max-w-2xl overflow-y-auto bg-white p-6 sm:p-8">
+            <h2 id="product-form-title">{editingProduct ? 'Edit product' : 'Add product'}</h2>
+            <form onSubmit={handleSubmit} className="mt-6 grid gap-5 sm:grid-cols-2">
+              <Field label="Name" className="sm:col-span-2">
+                <input
+                  type="text"
+                  name="name"
+                  autoFocus
+                  value={formData.name}
+                  onChange={handleInputChange}
+                  className="form-input"
+                  required
+                  minLength="2"
+                  maxLength="100"
+                  pattern="[^<>]+"
+                  title="2 to 100 characters, without &lt; or &gt;"
+                />
+              </Field>
+              <Field
+                label="Description"
+                hint={`${formData.description.length} of 1000 characters, at least 10`}
+                className="sm:col-span-2"
+              >
+                <textarea
+                  name="description"
+                  value={formData.description}
+                  onChange={handleInputChange}
+                  className="form-input"
+                  rows="4"
+                  required
+                  minLength="10"
+                  maxLength="1000"
+                />
+              </Field>
+              <Field label="Price in dollars">
+                <input
+                  type="number"
+                  name="price"
+                  value={formData.price}
+                  onChange={handleInputChange}
+                  className="form-input"
+                  required
+                  min="0"
+                  max="999999"
+                  step="0.01"
+                />
+              </Field>
+              <Field label="Stock">
+                <input
+                  type="number"
+                  name="stock"
+                  value={formData.stock}
+                  onChange={handleInputChange}
+                  className="form-input"
+                  required
+                  min="0"
+                  step="1"
+                />
+              </Field>
+              <Field label="Category" className="sm:col-span-2">
+                <select name="category" value={formData.category} onChange={handleInputChange} className="form-input" required>
+                  {categories.map((category) => <option key={category} value={category}>{category}</option>)}
+                </select>
+              </Field>
+              <Field label="Photo link" hint="Optional. A full web address, or a path in this site such as /products/smart-watch.jpg. Portrait photos on a plain light background look best." className="sm:col-span-2">
+                <input
+                  type="text"
+                  name="imageUrl"
+                  value={formData.imageUrl}
+                  onChange={handleInputChange}
+                  className="form-input"
+                  placeholder="https://example.com/image.jpg"
+                />
+              </Field>
+              <div className="flex justify-end gap-3 sm:col-span-2">
+                <button type="button" onClick={closeModal} className="btn-secondary">Cancel</button>
+                <button type="submit" className="btn-primary">{editingProduct ? 'Save changes' : 'Save product'}</button>
+              </div>
+            </form>
           </div>
         </div>
       )}

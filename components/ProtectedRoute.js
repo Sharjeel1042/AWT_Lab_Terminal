@@ -3,6 +3,8 @@
 import React, { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
+import Link from 'next/link';
+import EmptyState from '@/components/EmptyState';
 import Spinner from '@/components/Spinner';
 
 const ProtectedRoute = ({ children, adminOnly = false }) => {
@@ -22,10 +24,9 @@ const ProtectedRoute = ({ children, adminOnly = false }) => {
 
   if (adminOnly && user.role !== 'admin') {
     return (
-      <div className="text-center py-20">
-        <h1 className="text-4xl font-bold text-red-600 mb-4">Access Denied</h1>
-        <p className="text-gray-600">You don't have permission to access this page.</p>
-      </div>
+      <EmptyState title="Admins only" text="Your account does not have access to this page.">
+        <Link href="/" className="btn-primary">Go to the shop</Link>
+      </EmptyState>
     );
   }
 
