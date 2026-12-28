@@ -9,119 +9,10 @@ import { Product } from '../models/Product.js';
 import { Cart } from '../models/Cart.js';
 import { Order } from '../models/Order.js';
 import MonthlyStats from '../models/MonthlyStats.js';
+import { CATEGORIES } from '../lib/categories.js';
+import { catalogue } from './catalogue.js';
 
 // Sample data
-const sampleProducts = [
-  {
-    name: 'iPhone 14 Pro',
-    description: 'Latest Apple iPhone with A16 Bionic chip, Pro camera system, and 6.1-inch Super Retina XDR display.',
-    price: 999.99,
-    category: 'Electronics',
-    stock: 25,
-    imageUrl: '/products/iphone-14-pro.jpg',
-    totalSold: 15
-  },
-  {
-    name: 'Samsung Galaxy S23',
-    description: 'Premium Android smartphone with advanced camera features and long-lasting battery.',
-    price: 899.99,
-    category: 'Electronics',
-    stock: 30,
-    imageUrl: '/products/galaxy-s23.jpg',
-    totalSold: 12
-  },
-  {
-    name: 'MacBook Air M2',
-    description: 'Ultra-thin laptop powered by Apple M2 chip with exceptional performance and battery life.',
-    price: 1199.99,
-    category: 'Electronics',
-    stock: 15,
-    imageUrl: '/products/macbook-air.jpg',
-    totalSold: 8
-  },
-  {
-    name: 'Nike Air Max 270',
-    description: 'Comfortable running shoes with Max Air cushioning and modern design.',
-    price: 129.99,
-    category: 'Clothing',
-    stock: 50,
-    imageUrl: '/products/nike-air-max.jpg',
-    totalSold: 25
-  },
-  {
-    name: 'Levi\'s 501 Jeans',
-    description: 'Classic straight-fit jeans made from premium denim with authentic styling.',
-    price: 89.99,
-    category: 'Clothing',
-    stock: 40,
-    imageUrl: '/products/levis-501.jpg',
-    totalSold: 20
-  },
-  {
-    name: 'The Great Gatsby',
-    description: 'Classic American novel by F. Scott Fitzgerald, exploring themes of wealth and decadence.',
-    price: 12.99,
-    category: 'Books',
-    stock: 100,
-    imageUrl: '/products/great-gatsby.jpg',
-    totalSold: 35
-  },
-  {
-    name: 'Clean Code',
-    description: 'Essential programming book by Robert C. Martin on writing maintainable code.',
-    price: 39.99,
-    category: 'Books',
-    stock: 75,
-    imageUrl: '/products/clean-code.jpg',
-    totalSold: 18
-  },
-  {
-    name: 'Coffee Maker Pro',
-    description: 'Premium coffee maker with programmable settings and thermal carafe.',
-    price: 159.99,
-    category: 'Home',
-    stock: 20,
-    imageUrl: '/products/coffee-maker.jpg',
-    totalSold: 22
-  },
-  {
-    name: 'Yoga Mat Premium',
-    description: 'High-quality yoga mat with non-slip surface and extra cushioning.',
-    price: 49.99,
-    category: 'Sports',
-    stock: 60,
-    imageUrl: '/products/yoga-mat.jpg',
-    totalSold: 30
-  },
-  {
-    name: 'Wireless Headphones',
-    description: 'Bluetooth headphones with noise cancellation and 30-hour battery life.',
-    price: 199.99,
-    category: 'Electronics',
-    stock: 35,
-    imageUrl: '/products/wireless-headphones.jpg',
-    totalSold: 28
-  },
-  {
-    name: 'Smart Watch',
-    description: 'Fitness tracker with heart rate monitoring and smartphone integration.',
-    price: 249.99,
-    category: 'Electronics',
-    stock: 25,
-    imageUrl: '/products/smart-watch.jpg',
-    totalSold: 16
-  },
-  {
-    name: 'Organic Cotton T-Shirt',
-    description: 'Comfortable and sustainable t-shirt made from 100% organic cotton.',
-    price: 24.99,
-    category: 'Clothing',
-    stock: 80,
-    imageUrl: '/products/cotton-t-shirt.jpg',
-    totalSold: 45
-  }
-];
-
 const sampleUsers = [
   {
     name: 'Admin User',
@@ -257,7 +148,7 @@ const seedDatabase = async () => {
     // Create products
     console.log('📦 Creating products...');
     const createdProducts = [];
-    for (const productData of sampleProducts) {
+    for (const productData of catalogue) {
       const product = new Product(productData);
       await product.save();
       createdProducts.push(product);
@@ -290,11 +181,9 @@ const seedDatabase = async () => {
     console.log(`  - Admins: ${createdUsers.filter(u => u.role === 'admin').length}`);
     console.log(`  - Customers: ${createdUsers.filter(u => u.role === 'customer').length}`);
     console.log(`Products: ${createdProducts.length}`);
-    console.log(`  - Electronics: ${createdProducts.filter(p => p.category === 'Electronics').length}`);
-    console.log(`  - Clothing: ${createdProducts.filter(p => p.category === 'Clothing').length}`);
-    console.log(`  - Books: ${createdProducts.filter(p => p.category === 'Books').length}`);
-    console.log(`  - Home: ${createdProducts.filter(p => p.category === 'Home').length}`);
-    console.log(`  - Sports: ${createdProducts.filter(p => p.category === 'Sports').length}`);
+    for (const category of CATEGORIES) {
+      console.log(`  - ${category}: ${createdProducts.filter(p => p.category === category).length}`);
+    }
     console.log(`Orders: ${createdOrders.length}`);
     
     const totalRevenue = createdOrders
