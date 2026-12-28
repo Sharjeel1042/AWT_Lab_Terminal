@@ -1,0 +1,6 @@
+*.docx
+Screenshot*
+.env*
+.git
+node_modules
+.next
