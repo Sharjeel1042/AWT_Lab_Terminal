@@ -1,0 +1,52 @@
+// The fashion range loaded by the seed script, newest first.
+// Columns: name, category, price, stock, sold so far, photo in public/products, description
+const rows = [
+  ['Camel Wrap Coat', 'Women', 149.99, 18, 41, 'camel-wrap-coat', 'Tailored knee-length coat with wide lapels and a tie belt. Fully lined for cold days.'],
+  ['Leather Biker Jacket', 'Men', 199.99, 14, 38, 'biker-jacket', 'Black leather jacket with an asymmetric zip, snap lapels and a belted hem.'],
+  ['Teal Top Handle Bag', 'Bags', 119.99, 16, 29, 'teal-handbag', 'Structured grained-leather bag with a single top handle and a gold-tone clasp.'],
+  ['Lace-Up Leather Boots', 'Shoes', 159.99, 22, 36, 'leather-boots', 'Dark brown ankle boots with a stitched sole and waxed laces. They soften with wear.'],
+  ['Round Metal Sunglasses', 'Accessories', 39.99, 60, 44, 'round-sunglasses', 'Slim gold-tone frame with round green lenses and full UV protection.'],
+  ['Red Floral Dress', 'Women', 64.99, 30, 33, 'red-floral-dress', 'Sleeveless midi dress in a small floral print, with a V-neck and a full skirt.'],
+  ['Slim Black Blazer', 'Men', 129.99, 20, 27, 'black-blazer', 'Single-breasted blazer with a slim cut and narrow lapels, for work or evening.'],
+  ['Minimal Leather Watch', 'Accessories', 89.99, 35, 52, 'minimal-watch', 'Plain white dial, thin hands and a brown leather strap. Water resistant to 30 metres.'],
+  ['Burgundy Canvas Sneakers', 'Shoes', 59.99, 45, 40, 'canvas-sneakers', 'Low lace-up sneakers in burgundy canvas and suede, on a flat white rubber sole.'],
+  ['Pink Chain Shoulder Bag', 'Bags', 74.99, 24, 21, 'pink-chain-bag', 'Compact flap bag with a chevron stripe and a silver-tone chain strap.'],
+  ['Denim Shirt Dress', 'Women', 54.99, 34, 30, 'denim-shirt-dress', 'Short-sleeved dress in soft washed denim, buttoned down the front with two chest pockets.'],
+  ['Rust Bomber Jacket', 'Men', 84.99, 26, 24, 'bomber-jacket', 'Lightweight zip jacket in rust, with ribbed cuffs, collar and hem.'],
+  ['Double Monk Strap Shoes', 'Shoes', 139.99, 15, 17, 'monk-strap-shoes', 'Polished brown leather shoes fastened with two buckled straps instead of laces.'],
+  ['Moon Pendant Necklace', 'Accessories', 29.99, 50, 35, 'moon-necklace', 'Layered gold-tone chains with a crescent moon and a blue glass stone.'],
+  ['Vintage Leather Backpack', 'Bags', 134.99, 19, 26, 'leather-backpack', 'Reddish-brown leather backpack with a front pocket and a padded laptop sleeve.'],
+  ['Striped Cotton Shirt', 'Women', 39.99, 48, 28, 'striped-shirt', 'Long-sleeved shirt in fine black and white stripes. Wear it loose or tucked in.'],
+  ['Sherpa Denim Jacket', 'Men', 99.99, 21, 31, 'sherpa-denim-jacket', 'Mid-blue denim jacket with a warm sherpa collar and two chest pockets.'],
+  ['Green Suede Brogues', 'Shoes', 109.99, 18, 14, 'suede-brogues', 'Soft green suede shoes with punched details and a low stacked heel.'],
+  ['Brown Leather Belt', 'Accessories', 34.99, 70, 47, 'leather-belt', 'Full-grain leather belt with contrast stitching and a solid metal buckle.'],
+  ['Navy Everyday Backpack', 'Bags', 69.99, 40, 43, 'navy-backpack', 'Clean navy backpack in water-resistant fabric, with a front pocket and laptop space.'],
+  ['Crochet Fringe Poncho', 'Women', 49.99, 27, 16, 'crochet-poncho', 'Cream open-knit poncho with a V-neck and a fringed edge.'],
+  ['Organic Cotton T-Shirt', 'Men', 24.99, 80, 58, 'cotton-t-shirt', 'Comfortable and sustainable white t-shirt made from 100% organic cotton.'],
+  ['Floral Stiletto Heels', 'Shoes', 94.99, 20, 19, 'floral-heels', 'Pointed heels covered in a blue floral print, made for parties and weddings.'],
+  ['Crystal Drop Earrings', 'Accessories', 44.99, 32, 22, 'crystal-earrings', 'Statement earrings with a deep blue stone framed by clear crystals.'],
+  ['Canvas Travel Backpack', 'Bags', 109.99, 23, 20, 'travel-backpack', 'Roomy dark green backpack with two buckled straps and leather trim.'],
+  ['Blush Relaxed Trousers', 'Women', 44.99, 38, 25, 'blush-trousers', 'Flowing high-waisted trousers in blush pink, with pockets and gathered ankles.'],
+  ['Khaki Joggers', 'Men', 42.99, 55, 34, 'khaki-joggers', 'Tapered cotton joggers in khaki with a soft waistband and ribbed cuffs.'],
+  ['Nike Air Max 270', 'Shoes', 129.99, 50, 49, 'nike-air-max', 'Comfortable everyday shoes with Max Air cushioning and a modern shape.'],
+  ['Washed Cotton Cap', 'Accessories', 19.99, 90, 39, 'washed-cap', 'Six-panel cap in faded charcoal cotton with an adjustable strap.'],
+  ['Orange Crew Sweatshirt', 'Women', 46.99, 42, 23, 'orange-sweatshirt', 'Relaxed crew-neck sweatshirt in bright orange, soft on the inside.'],
+  ['Classic Polo Shirt', 'Men', 32.99, 65, 37, 'polo-shirt', 'Short-sleeved cotton polo with a two-button collar, available in coral, green and grey.'],
+  ['Brown Leather Wallet', 'Accessories', 36.99, 58, 42, 'leather-wallet', 'Slim folding wallet in aged brown leather, with six card slots and a note pocket.'],
+  ['White Crew Sweatshirt', 'Men', 44.99, 46, 32, 'white-sweatshirt', 'Plain white sweatshirt in heavy brushed cotton with ribbed cuffs and hem.'],
+  ['Printed Chambray Shirt', 'Women', 37.99, 36, 15, 'chambray-shirt', 'Light blue shirt with a small printed pattern and three-quarter sleeves.'],
+  ['Halo Crystal Ring', 'Accessories', 54.99, 8, 18, 'halo-ring', 'Round clear stone set in a rose-tone halo on a fine split band.'],
+  ["Levi's 501 Jeans", 'Men', 89.99, 40, 55, 'levis-501', 'Classic straight-fit jeans made from premium denim with authentic styling.'],
+];
+
+// Two days apart, so the newest pieces lead the shop and carry the "New" badge
+export const catalogue = rows.map(([name, category, price, stock, totalSold, photo, description], i) => ({
+  name,
+  category,
+  price,
+  stock,
+  totalSold,
+  description,
+  imageUrl: `/products/${photo}.jpg`,
+  createdAt: new Date(Date.now() - i * 2 * 24 * 60 * 60 * 1000)
+}));
