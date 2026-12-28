@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import mongoosePaginate from 'mongoose-paginate-v2';
 import { body } from 'express-validator';
+import { CATEGORIES } from '../lib/categories.js';
 
 export const DEFAULT_IMAGE = 'https://placehold.co/300x300/EEE/31343C?text=No+Image';
 
@@ -34,7 +35,7 @@ const productSchema = new mongoose.Schema({
   category: {
     type: String,
     required: [true, 'Product category is required'],
-    enum: ['Electronics', 'Clothing', 'Books', 'Home', 'Sports', 'Other'],
+    enum: CATEGORIES,
     trim: true
   },
   stock: {
@@ -242,7 +243,7 @@ const productValidation = {
       .withMessage('Price must be a positive number less than 999999'),
     
     body('category')
-      .isIn(['Electronics', 'Clothing', 'Books', 'Home', 'Sports', 'Other'])
+      .isIn(CATEGORIES)
       .withMessage('Invalid category'),
     
     body('stock')
@@ -275,7 +276,7 @@ const productValidation = {
     
     body('category')
       .optional()
-      .isIn(['Electronics', 'Clothing', 'Books', 'Home', 'Sports', 'Other'])
+      .isIn(CATEGORIES)
       .withMessage('Invalid category'),
     
     body('imageUrl')
