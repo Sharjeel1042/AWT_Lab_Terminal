@@ -17,7 +17,8 @@ const sampleUsers = [
   {
     name: 'Admin User',
     email: 'admin@ecommerce.com',
-    password: 'admin123',
+    // Set SEED_ADMIN_PASSWORD for a public site: the default is printed in the README
+    password: process.env.SEED_ADMIN_PASSWORD || 'admin123',
     role: 'admin'
   },
   {
@@ -192,7 +193,7 @@ const seedDatabase = async () => {
     console.log(`Total Revenue: $${Math.round(totalRevenue * 100) / 100}`);
 
     console.log('\n🔐 Test Credentials:');
-    console.log('Admin: admin@ecommerce.com / admin123');
+    console.log(`Admin: admin@ecommerce.com / ${process.env.SEED_ADMIN_PASSWORD ? '(SEED_ADMIN_PASSWORD)' : 'admin123'}`);
     console.log('Customer: john.doe@example.com / password123');
 
     console.log('\n🧪 MongoDB Features Demonstrated:');
