@@ -53,11 +53,20 @@ npm start
 - **API**: http://localhost:3000/api (same app, served by Next.js route handlers)
 - **Admin Dashboard**: http://localhost:3000/admin
 
+## 🌍 Deployment (Vercel + MongoDB Atlas)
+
+1. Create an Atlas cluster (the free tier is a replica set, so transactions work), a database user, and allow
+   network access from `0.0.0.0/0`, because Vercel's addresses change.
+2. In Vercel, set `MONGODB_URI` (with a database name), a long random `JWT_SECRET` and `JWT_EXPIRE`.
+3. Load the sample data once. **This empties the database it points to:**
+   `MONGODB_URI='mongodb+srv://...' SEED_ADMIN_PASSWORD='a strong password' npm run seed`
+4. Deploy with `npx vercel --prod`.
+
 ## 🔐 Test Credentials
 
 ### Admin Access
 - **Email**: admin@ecommerce.com
-- **Password**: admin123
+- **Password**: admin123 (or the value of `SEED_ADMIN_PASSWORD` when the seed script ran)
 
 ### Customer Access
 - **Email**: john.doe@example.com
@@ -117,6 +126,7 @@ npm start
 │   └── cartStore.js       # Cart storage (MongoDB)
 ├── models/                # Mongoose models
 ├── scripts/seed.js        # Database seeding
+├── scripts/catalogue.js   # The 36 fashion products it loads
 └── next.config.js         # Security headers
 ```
 
@@ -206,6 +216,6 @@ This project is licensed under the MIT License - see the LICENSE file for detail
 ## Photos
 
 The demo photos in `public/` were resized and cropped to one portrait format. They come from
-[Unsplash](https://unsplash.com/license) (free licence) and rawpixel (yoga mat, CC0). The two book covers
-are plain artwork made for this project, not the published covers. New product photos look best as
+[Unsplash](https://unsplash.com/license) (free licence). A few photos from the first, general catalogue are kept
+so that older orders still show a picture. New product photos look best as
 portrait (5:7) pictures on a plain light background.
