@@ -7,6 +7,7 @@ import Pagination from '@/components/Pagination';
 import ProductImage from '@/components/ProductImage';
 import Spinner from '@/components/Spinner';
 import { notify } from '@/lib/notify';
+import { CATEGORIES } from '@/lib/categories';
 import useDebouncedValue from '@/lib/useDebouncedValue';
 import { formatPrice, getErrorMessage } from '@/lib/format';
 
@@ -31,12 +32,10 @@ const AdminProducts = () => {
     name: '',
     description: '',
     price: '',
-    category: 'Electronics',
+    category: CATEGORIES[0],
     stock: '',
     imageUrl: ''
   });
-
-  const categories = ['Electronics', 'Clothing', 'Books', 'Home', 'Sports', 'Other'];
 
   // Wait for typing to stop before asking the server
   const query = useDebouncedValue(filters);
@@ -83,7 +82,7 @@ const AdminProducts = () => {
       name: '',
       description: '',
       price: '',
-      category: 'Electronics',
+      category: CATEGORIES[0],
       stock: '',
       imageUrl: ''
     });
@@ -229,7 +228,7 @@ const AdminProducts = () => {
                 className="form-input"
               >
                 <option value="">All categories</option>
-                {categories.map(cat => (
+                {CATEGORIES.map(cat => (
                   <option key={cat} value={cat}>{cat}</option>
                 ))}
               </select>
@@ -411,7 +410,7 @@ const AdminProducts = () => {
               </Field>
               <Field label="Category" className="sm:col-span-2">
                 <select name="category" value={formData.category} onChange={handleInputChange} className="form-input" required>
-                  {categories.map((category) => <option key={category} value={category}>{category}</option>)}
+                  {CATEGORIES.map((category) => <option key={category} value={category}>{category}</option>)}
                 </select>
               </Field>
               <Field label="Photo link" hint="Optional. A full web address, or a path in this site such as /products/smart-watch.jpg. Portrait photos on a plain light background look best." className="sm:col-span-2">
