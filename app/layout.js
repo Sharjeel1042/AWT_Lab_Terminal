@@ -14,7 +14,7 @@ export const metadata = {
     default: 'Itwar Bazaar',
     template: '%s | Itwar Bazaar',
   },
-  description: 'Electronics, clothing, books, home and sports. Free shipping on every order.',
+  description: 'Clothing, shoes, bags and accessories for women and men. Free shipping on every order.',
 };
 
 export default function RootLayout({ children }) {
