@@ -10,8 +10,8 @@ import { categoryHref } from '@/lib/categories';
 
 // Category, picture, and which part of the picture to keep in view
 const FEATURES = [
-  ['Clothing', '/site/store.jpg', 'object-center'],
-  ['Electronics', '/products/galaxy-s23.jpg', 'object-center'],
+  ['Women', '/site/women.jpg', 'object-center'],
+  ['Men', '/site/men.jpg', 'object-[50%_30%]'],
 ];
 
 const Row = ({ title, products, className = '' }) => (
