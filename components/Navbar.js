@@ -14,8 +14,7 @@ const ADMIN_LINKS = [
   ['/admin/users', 'Users'],
 ];
 
-// "Other" is reachable from the product page; it does not need a place up here
-const SHOP_LINKS = CATEGORIES.filter((category) => category !== 'Other').map((category) => [categoryHref(category), category]);
+const SHOP_LINKS = CATEGORIES.map((category) => [categoryHref(category), category]);
 
 const Navbar = () => {
   const { user, loading, logout } = useAuth();
