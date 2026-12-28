@@ -1,7 +1,7 @@
 import { route, json, escapeRegex, getPaging } from '@/lib/api';
 import { Product, productValidation } from '@/models/Product';
+import { CATEGORIES } from '@/lib/categories';
 
-const CATEGORIES = ['Electronics', 'Clothing', 'Books', 'Home', 'Sports', 'Other'];
 const SORTS = ['createdAt', '-createdAt', 'price', '-price', 'name', '-name', 'totalSold', '-totalSold'];
 
 // Get All Products with Pagination and Search - CRUD Operation (Read)

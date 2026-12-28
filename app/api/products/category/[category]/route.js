@@ -1,7 +1,7 @@
 import { route, json, intParam } from '@/lib/api';
 import { Product } from '@/models/Product';
+import { CATEGORIES } from '@/lib/categories';
 
-const CATEGORIES = ['Electronics', 'Clothing', 'Books', 'Home', 'Sports', 'Other'];
 
 // Get Products by Category with Query Optimization - Query Optimization Feature
 export const GET = route(async (req) => {
